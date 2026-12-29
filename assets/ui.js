@@ -28,7 +28,7 @@
     sunset: '<path d="M5 18h14M7 21h10"/><path d="M8 15a4 4 0 0 1 8 0"/><path d="M12 2.5V5M12 5l-2-2M12 5l2-2M4.6 8.6l1.8 1M19.4 8.6l-1.8 1"/>'
   };
   function icon(name, cls) {
-    return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    return '<svg class="' + (cls || '') + '" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       (P[name] || P.cloud) + '</svg>';
   }

@@ -1,5 +1,5 @@
 /* Service worker: آفلاین برای پوسته سایت؛ داده آب‌وهوا همیشه تازه از شبکه */
-const CACHE = 'weather-shell-v3';
+const CACHE = 'weather-shell-v4';
 const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'assets/style.css', 'assets/engine.js', 'assets/ui.js', 'assets/settings.js', 'assets/assistant.js', 'assets/panel.js', 'widget.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -23,6 +23,15 @@ self.addEventListener('fetch', e => {
       fetch(e.request)
         .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
         .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
+    );
+    return;
+  }
+  // CSS/JS: شبکه اول تا نسخه قدیمی با HTML جدید قاطی نشود؛ آفلاین از کش
+  if (/\.(css|js)$/.test(url.pathname)) {
+    e.respondWith(
+      fetch(e.request)
+        .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
+        .catch(() => caches.match(e.request, { ignoreSearch: true }))
     );
     return;
   }
