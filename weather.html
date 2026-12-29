@@ -14,10 +14,12 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://api.open-meteo.com">
+<link rel="preconnect" href="https://air-quality-api.open-meteo.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=13">
+<link rel="stylesheet" href="assets/style.css?v=14">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -53,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=13"></script>
-<script src="assets/ui.js?v=13"></script>
-<script src="assets/settings.js?v=13"></script>
-<script src="assets/assistant.js?v=13"></script>
-<script src="assets/search.js?v=13"></script>
-<script src="assets/panel.js?v=13"></script>
+<script src="assets/engine.js?v=14"></script>
+<script src="assets/ui.js?v=14"></script>
+<script src="assets/settings.js?v=14"></script>
+<script src="assets/assistant.js?v=14"></script>
+<script src="assets/search.js?v=14"></script>
+<script src="assets/panel.js?v=14"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -97,8 +99,16 @@ function dayLabel(dateStr,idx){
   return {name,sub:pn(d.getUTCDate())+' '+MNAMES[d.getUTCMonth()]};
 }
 
-async function load(silent){
+async function load(silent,force){
   const app=document.getElementById('app');
+  /* کش تازه (<۱۵ دقیقه): نمایش فوری بدون درخواست شبکه؛ رفرش دستی همیشه تازه می‌گیرد */
+  if(!force&&!lastData){
+    try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');
+      if(c&&c.raw&&Date.now()-c.t<15*60*1000){const d=WX.merge(c.raw);render(d,{});
+        Promise.all([WX.fetchNowcast(CITY.lat,CITY.lon),WX.fetchAqi(CITY.lat,CITY.lon)])
+          .then(([nc,aqi])=>{if(lastData===d)render(d,{nowcast:nc,aqi,keepScroll:true})});
+        return true;}}catch(_){}
+  }
   if(!silent&&!lastData)app.innerHTML='<div class="loader" role="status" aria-label="در حال دریافت پیش‌بینی"><div class="sk-hero"><div class="sk sk-ic"></div><div class="sk sk-temp"></div><div class="sk sk-line"></div></div><div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><p>ترکیب ۱۰ مدل جهانی…</p></div>';
   let raw;
   try{
@@ -366,7 +376,7 @@ document.getElementById('refreshBtn').addEventListener('click',async function(){
   if(this.disabled)return;
   this.disabled=true;
   const ic=this.querySelector('svg');if(ic)ic.classList.add('spin');
-  await load(true);
+  await load(true,true);
   this.disabled=false;
   const ic2=this.querySelector('svg');if(ic2)ic2.classList.remove('spin');
 });
@@ -407,7 +417,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=13').then(()=>load('assets/semantic.js?v=13'));
+  __semPromise=load('assets/semantic-model.js?v=14').then(()=>load('assets/semantic.js?v=14'));
   return __semPromise;
 }
 function askAssistant(q){
@@ -500,6 +510,12 @@ document.addEventListener('keydown',e=>{
 })();
 
 load();
+/* برگشت به تب بعد از مدتی: اگر داده کهنه شده، بی‌صدا تازه شود */
+let __lastLoad=Date.now();
+const __origLoad=load;
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&Date.now()-__lastLoad>15*60*1000){__lastLoad=Date.now();load(true,true);}
+});
 if('serviceWorker' in navigator){let swReloaded=false;const hadController=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadController||swReloaded||sessionStorage.getItem('wx-sw-reloaded'))return;swReloaded=true;sessionStorage.setItem('wx-sw-reloaded','1');location.reload();});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 </script>
 </body>

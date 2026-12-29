@@ -238,7 +238,7 @@
   }
   function attach(opts){
     var qEl=opts.input, resEl=opts.results, clearBtn=opts.clear||null;
-    var timer=null, ctrl=null, lastQ="";
+    var timer=null, ctrl=null, lastQ=""; var apiCache={};
     function render(list,q){
       if(!list.length){
         resEl.innerHTML='<div class="empty">شهری با نام «'+esc(q)+'» پیدا نشد<br>املای دیگه‌ای رو امتحان کن</div>';
@@ -253,16 +253,7 @@
           '<span class="c-go">مشاهده ‹</span></div>';
       }).join('');
     }
-    function search(q){
-      if(ctrl) ctrl.abort();
-      ctrl = ('AbortController' in global) ? new AbortController() : null;
-      var local = localSearch(q);
-      if(local.length) render(local,q);
-      else resEl.innerHTML='<div class="empty">در حال جستجو…</div>';
-      fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+
-            '&count=12&language=fa&format=json', ctrl?{signal:ctrl.signal}:undefined)
-        .then(function(r){return r.ok?r.json():{results:[]};})
-        .then(function(d){
+      function handleApi(d,q,local){
           if(q!==lastQ) return;
           var api=(d.results||[]).map(function(c){return {name:c.name,lat:c.latitude,lon:c.longitude,
             sub:[c.admin1,c.country].filter(Boolean).join("، ")};});
@@ -270,7 +261,19 @@
             var seen={}; local.forEach(function(c){seen[norm(c.name)]=1;});
             render(local.concat(api.filter(function(a){return !seen[norm(a.name)];})),q);
           } else if(!local.length) render([],q);
-        }).catch(function(){ if(q===lastQ && !local.length) render([],q); });
+      }
+    function search(q){
+      if(ctrl) ctrl.abort();
+      ctrl = ('AbortController' in global) ? new AbortController() : null;
+      var local = localSearch(q);
+      if(local.length) render(local,q);
+      else resEl.innerHTML='<div class="empty">در حال جستجو…</div>';
+      if(apiCache[q]){ handleApi(apiCache[q],q,local); return; }
+      fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+
+            '&count=12&language=fa&format=json', ctrl?{signal:ctrl.signal}:undefined)
+        .then(function(r){return r.ok?r.json():{results:[]};})
+        .then(function(d){ apiCache[q]=d; handleApi(d,q,local); })
+        .catch(function(){ if(q===lastQ && !local.length) render([],q); });
     }
     qEl.addEventListener('input',function(){
       var v=qEl.value.trim();
@@ -278,7 +281,8 @@
       if(opts.onQuery) opts.onQuery(v);
       clearTimeout(timer);
       if(v.length<2){ resEl.innerHTML=''; return; }
-      timer=setTimeout(function(){lastQ=v;search(v);},350);
+      var loc=localSearch(v); if(loc.length) render(loc,v);
+      timer=setTimeout(function(){lastQ=v;search(v);},250);
     });
     resEl.addEventListener('click',function(e){
       var b=e.target.closest('[data-pin]'); if(!b) return;
