@@ -394,7 +394,7 @@
   var SUGGESTIONS = [
     'بارون کی میاد؟', 'فردا چی بپوشم؟', 'امشب سرد می‌شه؟',
     'آخر هفته هوا چطوره؟', 'کی برم بیرون بهتره؟', 'باد خیلی شدید می‌شه؟',
-    'بهترین روز هفته کدومه؟', 'شش ساعت آینده چه خبره؟'
+    'بهترین روز هفته کدومه؟', 'تا چند ساعت دیگه هوا چطوره؟'
   ];
   var api = { answer: answer, answerRich: answerRich, clothing: clothing, norm: norm, SUGGESTIONS: SUGGESTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
