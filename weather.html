@@ -139,12 +139,19 @@ function render(data,opts){
   }
 
   /* ---------- دستیار محلی ---------- */
-  html+='<section><div class="sec-head"><h2>دستیار محلی آب‌وهوا</h2><span class="hint">روی دستگاه، از داده همین پیش‌بینی</span></div>'+
-    '<div class="card assistant"><div class="as-msgs" id="asMsgs" aria-live="polite">'+
-    '<div class="as-msg bot">سلام! درباره هوای '+esc(CITY.n.split('،')[0])+' ازم بپرس؛ مثلاً باران کی می‌آید یا فردا چه بپوشم؟</div></div>'+
-    '<div class="as-chips">'+WXA.SUGGESTIONS.map(q=>'<button type="button" class="as-chip">'+q+'</button>').join('')+'</div>'+
-    '<form class="as-form" id="asForm"><input id="asInput" type="text" placeholder="سؤالت را بنویس…" aria-label="سؤال از دستیار" autocomplete="off"><button type="submit">بپرس</button></form>'+
-    '<p class="as-note">این دستیار محلی است: مدل زبانی ابری نیست و داده‌ای از دستگاه خارج نمی‌شود؛ جواب‌ها مستقیم از ترکیب ۱۰ مدل همین صفحه محاسبه می‌شوند.</p></div></section>';
+  html+='<section><div class="card assistant">'+
+    '<div class="as-head"><div class="as-avatar">'+UI.icon('spark')+'</div>'+
+    '<div><div class="as-title">دستیار آب‌وهوا</div>'+
+    '<div class="as-status"><i></i>محلی و آماده • از داده همین پیش‌بینی</div></div>'+
+    '<button type="button" class="as-clear" id="asClear" aria-label="پاک کردن گفتگو">گفتگوی تازه</button></div>'+
+    '<div class="as-msgs" id="asMsgs" aria-live="polite" aria-label="گفتگو با دستیار">'+asChatHtml()+'</div>'+
+    '<div class="as-chips" role="group" aria-label="سؤال‌های پیشنهادی">'+
+      WXA.SUGGESTIONS.map(q=>'<button type="button" class="as-chip">'+esc(q)+'</button>').join('')+'</div>'+
+    '<form class="as-form" id="asForm"><input id="asInput" type="text" enterkeyhint="send" '+
+      'placeholder="از دستیار بپرس؛ مثلاً باران کی می‌آید؟" aria-label="سؤال از دستیار" autocomplete="off">'+
+      '<button type="submit" class="as-send" id="asSend" aria-label="ارسال سؤال">'+UI.icon('send')+'</button></form>'+
+    '<p class="as-note">دستیار روی دستگاه تو کار می‌کند و داده‌ای از گوشی خارج نمی‌شود؛ جواب‌ها از ترکیب ۱۰ مدل همین صفحه محاسبه می‌شوند.</p>'+
+    '</div></section>';
 
   /* ---------- ساعتی ---------- */
   const H=24;
@@ -345,12 +352,62 @@ document.getElementById('refreshBtn').addEventListener('click',async function(){
   this.disabled=false;
   const ic2=this.querySelector('svg');if(ic2)ic2.classList.remove('spin');
 });
+/* ---------- دستیار: چت مدرن با حافظه در رندر مجدد ---------- */
+window.__asChat=window.__asChat||[];
+let asBusy=false;
+function asRichText(t){
+  return esc(t).replace(/([۰-۹]+(?:٫[۰-۹]+)?(?:٪| درجه| کیلومتر بر ساعت| میلی‌متر| هکتوپاسکال)?)/g,'<b class="num">$1</b>')
+    .replace(/(ساعت <b class="num">[۰-۹:]+<\/b>)/g,'$1');
+}
+function asHoursHtml(hours){
+  if(!hours||!hours.length)return '';
+  return '<div class="as-hours">'+hours.map(x=>{
+    const isDay=x.hour>=6&&x.hour<19?1:0;
+    return '<div class="as-hour"><div class="ah-t num">'+x.time+'</div>'+
+      '<div class="ah-i">'+UI.icon(UI.condIcon(x.code,isDay))+'</div>'+
+      '<div class="ah-v num">'+fmtT(x.temp)+'°</div>'+
+      '<div class="ah-p num">'+(x.pop!=null&&x.pop>=10?pn(Math.round(x.pop))+'٪':'')+'</div></div>';
+  }).join('')+'</div>';
+}
+function asRowHtml(m){
+  if(m.role==='me')return '<div class="as-row me"><div class="as-msg me">'+esc(m.text)+'</div></div>';
+  return '<div class="as-row bot"><div class="as-mini">'+UI.icon('spark')+'</div>'+
+    '<div class="as-msg bot">'+asRichText(m.text)+asHoursHtml(m.hours)+'</div></div>';
+}
+function asEmptyHtml(){
+  return '<div class="as-empty"><div class="as-big">'+UI.icon('spark')+'</div>'+
+    '<h3>سلام! من دستیار هوای '+esc(CITY.n.split('،')[0])+'‌ام</h3>'+
+    '<p>از پیش‌بینی همین صفحه جواب دقیق می‌دهم؛<br>یک سؤال پیشنهادی را انتخاب کن یا خودت بنویس.</p></div>';
+}
+function asChatHtml(){
+  return window.__asChat.length?window.__asChat.map(asRowHtml).join(''):asEmptyHtml();
+}
+function asScroll(box){requestAnimationFrame(()=>{try{box.scrollTo({top:box.scrollHeight,behavior:'smooth'});}catch(_){box.scrollTop=box.scrollHeight;}});}
 function askAssistant(q){
-  const box=document.getElementById('asMsgs');if(!box||!q.trim())return;
-  box.innerHTML+='<div class="as-msg me">'+esc(q)+'</div>';
-  const ans=WXA.answer(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi});
-  box.innerHTML+='<div class="as-msg bot">'+esc(ans)+'</div>';
-  box.scrollTop=box.scrollHeight;
+  const box=document.getElementById('asMsgs');
+  if(!box||!q.trim()||asBusy)return;
+  asBusy=true;
+  const send=document.getElementById('asSend');if(send)send.disabled=true;
+  if(!window.__asChat.length)box.innerHTML='';
+  const mine={role:'me',text:q.trim()};
+  window.__asChat.push(mine);
+  box.insertAdjacentHTML('beforeend',asRowHtml(mine));
+  const typing=document.createElement('div');
+  typing.className='as-row bot';typing.id='asTyping';
+  typing.innerHTML='<div class="as-mini">'+UI.icon('spark')+'</div>'+
+    '<div class="as-msg bot as-typing" aria-label="دستیار در حال نوشتن"><i></i><i></i><i></i></div>';
+  box.appendChild(typing);asScroll(box);
+  const rich=WXA.answerRich(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi});
+  setTimeout(()=>{
+    typing.remove();
+    const reply={role:'bot',text:rich.text,hours:rich.hours};
+    window.__asChat.push(reply);
+    box.insertAdjacentHTML('beforeend',asRowHtml(reply));
+    asScroll(box);
+    asBusy=false;
+    const s2=document.getElementById('asSend');if(s2)s2.disabled=false;
+    const inp=document.getElementById('asInput');if(inp&&matchMedia('(pointer:fine)').matches)inp.focus();
+  },520+Math.min(rich.text.length*2,520));
 }
 document.addEventListener('submit',e=>{
   if(e.target.id==='asForm'){e.preventDefault();const inp=document.getElementById('asInput');
@@ -358,6 +415,11 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('as-chip'))askAssistant(e.target.textContent);
+  if(e.target.id==='asClear'){
+    window.__asChat=[];asBusy=false;
+    const box=document.getElementById('asMsgs');if(box)box.innerHTML=asEmptyHtml();
+    const inp=document.getElementById('asInput');if(inp)inp.focus();
+  }
 });
 document.getElementById('shareBtn').addEventListener('click',async()=>{
   const cur=lastData&&lastData.current;

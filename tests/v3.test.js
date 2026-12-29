@@ -85,5 +85,16 @@ check('تم روشن صریح', WXS.resolvedTheme({ theme: 'light' }) === 'light
 check('ساعت سکوت نیمه‌شب', WXS.inQuietHours(new Date(2026, 0, 1, 2, 0), '23:00', '07:00') === true);
 check('خارج ساعت سکوت', WXS.inQuietHours(new Date(2026, 0, 1, 12, 0), '23:00', '07:00') === false);
 
+/* --- دستیار غنی و نیت‌های جدید --- */
+let r = WXA.answerRich('باران کی می‌آید؟', data, 'قائمشهر');
+check('جواب غنی با کارت ساعتی', r.hours && r.hours.length >= 3 && /بارش/.test(r.text), JSON.stringify(r).slice(0,120));
+r = WXA.answerRich('سلام', data, 'قائمشهر');
+check('سلام و دمای فعلی', /سلام/.test(r.text) && !r.hours, r.text);
+check('رطوبت', /رطوبت/.test(WXA.answer('رطوبت چقدره؟', data, 'قائمشهر')));
+check('امشب', /امشب/.test(WXA.answer('امشب هوا چطوره؟', data, 'قائمشهر')));
+check('مقایسه فردا', /فردا/.test(WXA.answer('فردا گرمتره یا سردتر؟', data, 'قائمشهر')));
+check('یخبندان', /یخبندان|کمینه/.test(WXA.answer('یخبندان داریم؟', data, 'قائمشهر')));
+check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('برای سفر جاده‌ای چطوره؟', data, 'قائمشهر')));
+
 console.log(`\n${pass} پاس، ${fail} رد`);
 process.exit(fail ? 1 : 0);
