@@ -24,6 +24,7 @@
     leaf: '<path d="M5 19C5 11 11 5 20 4c-.6 9-5.5 15-13 15"/><path d="M5 19c2-5 5.5-8.5 10-10.5"/>',
     sunrise: '<path d="M5 18h14M7 21h10"/><path d="M8 15a4 4 0 0 1 8 0"/><path d="M12 5V2.5M12 2.5 10 4.5M12 2.5l2 2M4.6 8.6l1.8 1M19.4 8.6l-1.8 1"/>',
     spark: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4Z"/><path d="M19 16.5l.8 2.2 2.2.8-2.2.8L19 22.5l-.8-2.2-2.2-.8 2.2-.8Z"/>',
+    robot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="13" r=".6" fill="currentColor"/><circle cx="15" cy="13" r=".6" fill="currentColor"/><path d="M9.5 16.5h5"/>',
     send: '<path d="M21 3 10.5 13.5"/><path d="M21 3 14 21l-3.5-7.5L3 10Z"/>',
     sunset: '<path d="M5 18h14M7 21h10"/><path d="M8 15a4 4 0 0 1 8 0"/><path d="M12 2.5V5M12 5l-2-2M12 5l2-2M4.6 8.6l1.8 1M19.4 8.6l-1.8 1"/>'
   };
