@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>آب و هوا | پیش‌بینی دقیق ۷ روزه</title>
-<meta name="theme-color" content="#eef3f8">
+<meta name="theme-color" content="#2f7fd0">
 <meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — همه شهرهای ایران و جهان">
 <meta property="og:type" content="website">
 <meta property="og:title" content="آب و هوا | پیش‌بینی دقیق ۷ روزه">
@@ -16,8 +16,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=6">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css?v=7">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -30,7 +30,7 @@
 </div></header>
 
 <main class="wrap" id="app" aria-live="polite">
-  <div class="loader"><div class="ring"></div>در حال ترکیب ۱۰ مدل جهانی…</div>
+  <div class="loader" role="status" aria-label="در حال دریافت پیش‌بینی"><div class="sk-hero"><div class="sk sk-ic"></div><div class="sk sk-temp"></div><div class="sk sk-line"></div></div><div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><p>ترکیب ۱۰ مدل جهانی…</p></div>
 </main>
 
 <button type="button" id="robotFab" class="robot-fab" aria-label="باز کردن چت دستیار آب‌وهوا" aria-haspopup="dialog">
@@ -48,17 +48,17 @@
     <div class="as-msgs" id="asMsgs" aria-live="polite" aria-label="گفتگو با دستیار"></div>
     <div class="as-chips" id="asChips" role="group" aria-label="سؤال‌های پیشنهادی"></div>
     <form class="as-form" id="asForm"><input id="asInput" type="text" enterkeyhint="send"
-      placeholder="از دستیار بپرس؛ مثلاً باران کی می‌آید؟" aria-label="سؤال از دستیار" autocomplete="off">
+      placeholder="بپرس… مثلاً: باران کی می‌آید؟" aria-label="سؤال از دستیار" autocomplete="off">
       <button type="submit" class="as-send" id="asSend" aria-label="ارسال سؤال"><span data-ic="send"></span></button></form>
   </div>
 </div>
 
-<script src="assets/engine.js?v=6"></script>
-<script src="assets/ui.js?v=6"></script>
-<script src="assets/settings.js?v=6"></script>
-<script src="assets/assistant.js?v=6"></script>
-<script src="assets/search.js?v=6"></script>
-<script src="assets/panel.js?v=6"></script>
+<script src="assets/engine.js?v=7"></script>
+<script src="assets/ui.js?v=7"></script>
+<script src="assets/settings.js?v=7"></script>
+<script src="assets/assistant.js?v=7"></script>
+<script src="assets/search.js?v=7"></script>
+<script src="assets/panel.js?v=7"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -77,7 +77,7 @@ document.title=CITY.n.split('،')[0]+' | آب و هوا';
   const btn=document.getElementById('pinBtn');
   function sync(){const on=WXSearch.isPinned(CITY);
     document.getElementById('pinIc').textContent=on?'📌':'📍';
-    document.getElementById('pinLbl').textContent=on?'پین شده':'پین در صفحه اصلی';
+    document.getElementById('pinLbl').textContent=on?'پین‌شده':'پین';
     btn.setAttribute('aria-pressed',on);}
   btn.addEventListener('click',()=>{WXSearch.togglePin(CITY);sync();});
   sync();
@@ -99,7 +99,7 @@ function dayLabel(dateStr,idx){
 
 async function load(silent){
   const app=document.getElementById('app');
-  if(!silent&&!lastData)app.innerHTML='<div class="loader"><div class="ring"></div>در حال ترکیب ۱۰ مدل جهانی…</div>';
+  if(!silent&&!lastData)app.innerHTML='<div class="loader" role="status" aria-label="در حال دریافت پیش‌بینی"><div class="sk-hero"><div class="sk sk-ic"></div><div class="sk sk-temp"></div><div class="sk sk-line"></div></div><div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><p>ترکیب ۱۰ مدل جهانی…</p></div>';
   let raw;
   try{
     raw=await WX.fetchForecast(CITY.lat,CITY.lon);
@@ -371,7 +371,8 @@ document.getElementById('refreshBtn').addEventListener('click',async function(){
   const ic2=this.querySelector('svg');if(ic2)ic2.classList.remove('spin');
 });
 /* ---------- دستیار: چت مدرن با حافظه در رندر مجدد ---------- */
-window.__asChat=window.__asChat||[];
+window.__asChat=window.__asChat||(()=>{try{const c=JSON.parse(localStorage.getItem('wx-chat')||'[]');return Array.isArray(c)?c.slice(-40):[]}catch(_){return[]}})();
+function asSave(){try{localStorage.setItem('wx-chat',JSON.stringify(window.__asChat.slice(-40)))}catch(_){}}
 let asBusy=false;
 function asRichText(t){
   return esc(t).replace(/([۰-۹]+(?:٫[۰-۹]+)?(?:٪| درجه| کیلومتر بر ساعت| میلی‌متر| هکتوپاسکال)?)/g,'<b class="num">$1</b>')
@@ -408,18 +409,18 @@ function askAssistant(q){
   const send=document.getElementById('asSend');if(send)send.disabled=true;
   if(!window.__asChat.length)box.innerHTML='';
   const mine={role:'me',text:q.trim()};
-  window.__asChat.push(mine);
+  window.__asChat.push(mine);asSave();
   box.insertAdjacentHTML('beforeend',asRowHtml(mine));
   const typing=document.createElement('div');
   typing.className='as-row bot';typing.id='asTyping';
   typing.innerHTML='<div class="as-mini">'+UI.icon('spark')+'</div>'+
     '<div class="as-msg bot as-typing" aria-label="دستیار در حال نوشتن"><i></i><i></i><i></i></div>';
   box.appendChild(typing);asScroll(box);
-  const rich=WXA.answerRich(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi});
+  const rich=WXA.answerRich(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi,history:window.__asChat.slice(0,-1)});
   setTimeout(()=>{
     typing.remove();
     const reply={role:'bot',text:rich.text,hours:rich.hours};
-    window.__asChat.push(reply);
+    window.__asChat.push(reply);asSave();
     box.insertAdjacentHTML('beforeend',asRowHtml(reply));
     asScroll(box);
     asBusy=false;
@@ -434,18 +435,29 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('as-chip'))askAssistant(e.target.textContent);
   if(e.target.id==='asClear'){
-    window.__asChat=[];asBusy=false;
+    window.__asChat=[];asSave();asBusy=false;
     const box=document.getElementById('asMsgs');if(box)box.innerHTML=asEmptyHtml();
     const inp=document.getElementById('asInput');if(inp)inp.focus();
   }
 });
+function wxToast(msg){let t=document.getElementById('wxToast');
+  if(!t){t=document.createElement('div');t.id='wxToast';t.className='wx-toast';t.setAttribute('role','status');document.body.appendChild(t);}
+  t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
 document.getElementById('shareBtn').addEventListener('click',async()=>{
   const cur=lastData&&lastData.current;
-  const text=cur?('هوای '+CITY.n+': '+UI.condName(cur.weather_code)+'، '+fmtT(cur.temperature_2m)+' درجه'):'پیش‌بینی دقیق آب و هوا';
-  try{
-    if(navigator.share)await navigator.share({title:document.title,text,url:location.href});
-    else{await navigator.clipboard.writeText(text+'\n'+location.href);alert('متن پیش‌بینی کپی شد ✓');}
-  }catch(_){}
+  const name=CITY.n.split('،')[0];
+  const text=cur?('هوای '+name+': '+UI.condName(cur.weather_code)+'، '+fmtT(cur.temperature_2m)+' درجه (احساس '+fmtT(cur.apparent_temperature)+'°)'):'پیش‌بینی دقیق آب‌وهوا';
+  const payload={title:'آب‌وهوای '+name,text,url:location.href};
+  if(navigator.share&&(!navigator.canShare||navigator.canShare(payload))){
+    try{await navigator.share(payload);return;}catch(e){if(e&&e.name==='AbortError')return;}
+  }
+  const full=text+'\n'+location.href;
+  try{await navigator.clipboard.writeText(full);wxToast('لینک پیش‌بینی کپی شد ✓');return;}catch(_){}
+  try{const ta=document.createElement('textarea');ta.value=full;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.focus();ta.select();
+    const ok=document.execCommand('copy');ta.remove();
+    wxToast(ok?'لینک پیش‌بینی کپی شد ✓':'کپی نشد؛ لینک را دستی بردار');}
+  catch(_){wxToast('اشتراک‌گذاری در این مرورگر ممکن نیست');}
 });
 document.addEventListener('wx-settings',()=>{if(lastData)render(lastData,{keepScroll:true,aqi:window.__wxAqi});});
 document.addEventListener('keydown',e=>{

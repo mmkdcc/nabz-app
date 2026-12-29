@@ -447,3 +447,17 @@ body.chat-open{overflow:hidden}
 .live-wrap{position:relative;max-width:560px;margin:0 auto}
 .live-wrap .live-card{margin-top:22px}
 .live-unpin{position:absolute;top:34px;left:14px;z-index:2}
+/* v4: لودینگ اسکلتونی + توست */
+.loader{padding:34px 4px 10px;text-align:center}
+.loader p{margin-top:18px;font-size:.85rem}
+.sk{background:linear-gradient(100deg,var(--line2) 40%,var(--card) 50%,var(--line2) 60%);background-size:200% 100%;animation:shimmer 1.3s infinite;border-radius:14px}
+.sk-hero{display:flex;flex-direction:column;align-items:center;gap:14px}
+.sk-ic{width:74px;height:74px;border-radius:50%}
+.sk-temp{width:150px;height:64px}
+.sk-line{width:min(300px,70%);height:18px}
+.sk-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:26px}
+.sk-row .sk{height:86px}
+@keyframes shimmer{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+.wx-toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--text);color:var(--bg);padding:11px 20px;border-radius:999px;font-size:.86rem;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:200;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.wx-toast.show{opacity:1;transform:translate(-50%,0)}
