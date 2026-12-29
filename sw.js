@@ -1,6 +1,7 @@
 /* Service worker: آفلاین برای پوسته سایت؛ داده آب‌وهوا همیشه تازه از شبکه */
-const CACHE = 'weather-shell-v13';
-const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'assets/style.css', 'assets/engine.js', 'assets/ui.js', 'assets/settings.js', 'assets/semantic-model.js', 'assets/semantic.js', 'assets/assistant.js', 'assets/panel.js', 'assets/search.js', 'widget.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'weather-shell-v14';
+/* مدل معنایی (۲۹۳KB) عمداً در precache نیست؛ فقط وقتی چت باز شود دانلود و همان‌جا کش می‌شود */
+const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'assets/style.css', 'assets/engine.js', 'assets/ui.js', 'assets/settings.js', 'assets/assistant.js', 'assets/panel.js', 'assets/search.js', 'widget.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -26,7 +27,17 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  // CSS/JS: شبکه اول تا نسخه قدیمی با HTML جدید قاطی نشود؛ آفلاین از کش
+  // دارایی نسخه‌دار (?v=): کش اول — نسخه عوض شود URL عوض می‌شود، پس هرگز کهنه نمی‌ماند
+  if (/\.(css|js)$/.test(url.pathname) && url.searchParams.has('v')) {
+    e.respondWith(
+      caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
+        if (resp.ok) { const copy = resp.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+        return resp;
+      }))
+    );
+    return;
+  }
+  // CSS/JS بدون نسخه: شبکه اول تا نسخه قدیمی با HTML جدید قاطی نشود؛ آفلاین از کش
   if (/\.(css|js)$/.test(url.pathname)) {
     e.respondWith(
       fetch(e.request)

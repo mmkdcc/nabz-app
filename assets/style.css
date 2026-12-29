@@ -501,3 +501,6 @@ body.chat-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){
   .robot-fab,.robot-fab::after,.rb-eye,.rb-ant,.as-empty .as-big,.as-status i{animation:none!important}
 }
+
+/* رندر تنبل بخش‌های پایین صفحه برای اسکرول روان‌تر */
+main section{content-visibility:auto;contain-intrinsic-size:auto 280px}
