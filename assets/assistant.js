@@ -189,6 +189,81 @@
       return 'در ۶ ساعت آینده دما از ' + fmt(t0) + ' به ' + fmt(t1) + ' درجه می‌رسد، ' +
         'وضعیت غالب ' + condName(h.weather_code[list6[2]]) + ' و بیشترین احتمال بارش ' + fmt(pop6) + '٪ است.';
     }
+
+    /* --- سلام و تشکر --- */
+    if (/^(سلام|درود|hi|hello|hey)/.test(q))
+      return 'سلام! 👋 الآن در ' + (cityName || 'شهر') + ' ' + condName(cur.weather_code) +
+        ' و دما ' + fmt(cur.temperature_2m) + ' درجه است. درباره باران، لباس، باد یا آخر هفته ازم بپرس.';
+    if (/ممنون|مرسی|تشکر|thanks|thank/.test(q))
+      return 'خواهش می‌کنم 🌤️ هر وقت درباره هوا سؤالی داشتی اینجام.';
+    /* --- رطوبت / فشار / UV / احساس --- */
+    if (/رطوبت|humidity|شرجی/.test(q))
+      return 'رطوبت الآن ' + fmt(cur.relative_humidity_2m) + '٪ است' +
+        (cur.dew_point_2m != null ? ' و نقطه شبنم ' + fmt(cur.dew_point_2m) + ' درجه' : '') + '؛ ' +
+        (cur.relative_humidity_2m >= 75 ? 'هوا شرجی حس می‌شود.' :
+         cur.relative_humidity_2m <= 35 ? 'هوا خشک است؛ آب کافی بخور.' : 'در محدوده راحتی است.');
+    if (/فشار|pressure/.test(q)) {
+      var pr = h.surface_pressure ? h.surface_pressure[start] : null;
+      return pr != null ? 'فشار هوا الآن حدود ' + fmt(pr) + ' هکتوپاسکال است.' :
+        'داده فشار در این لحظه در دسترس نیست.';
+    }
+    if (/uv|فرابنفش|ضدآفتاب|آفتاب سوخت/.test(q)) {
+      var uvNow = h.uv_index ? h.uv_index[start] : null;
+      var uvMax = d ? d.uv_index_max[off] : null;
+      return 'شاخص UV الآن ' + fmt(uvNow, 1) + ' و بیشینه ' + dayName(off) + ' ' + fmt(uvMax, 1) +
+        ' است' + (uvMax != null && uvMax >= 6 ? '؛ ضدآفتاب و کلاه یادت نرود.' : '.');
+    }
+    if (/احساس|حس می|feels/.test(q))
+      return 'دما الآن ' + fmt(cur.temperature_2m) + ' درجه است ولی به‌خاطر ' +
+        (cur.wind_speed_10m >= 20 ? 'باد' : cur.relative_humidity_2m >= 70 ? 'رطوبت' : 'شرایط محیط') +
+        ' مثل ' + fmt(cur.apparent_temperature) + ' درجه حس می‌شود.';
+    /* --- امشب / صبح / عصر --- */
+    if (/امشب|tonight|صبح|عصر|ظهر|نیمه شب|نیمه‌شب/.test(q)) {
+      var want = /امشب|tonight|نیمه/.test(q) ? [21, 22, 23, 0, 1, 2, 3] :
+                 /صبح/.test(q) ? [6, 7, 8, 9, 10] : /ظهر/.test(q) ? [11, 12, 13, 14] : [16, 17, 18, 19, 20];
+      var sel = idxs(30).filter(function (i) { return want.indexOf(+h.time[i].slice(11, 13)) >= 0; }).slice(0, 7);
+      if (sel.length) {
+        var lo = Math.min.apply(null, sel.map(function (i) { return h.temperature_2m[i]; }));
+        var hi2 = Math.max.apply(null, sel.map(function (i) { return h.temperature_2m[i]; }));
+        var pp = Math.max.apply(null, sel.map(function (i) { return h.precipitation_probability[i] || 0; }));
+        return (/امشب|tonight/.test(q) ? 'امشب' : /صبح/.test(q) ? 'صبح' : /ظهر/.test(q) ? 'ظهر' : 'عصر') +
+          ' در ' + (cityName || 'شهر') + ': ' + condName(h.weather_code[sel[Math.floor(sel.length / 2)]]) +
+          '، دما ' + fmt(lo) + ' تا ' + fmt(hi2) + ' درجه و بیشترین احتمال بارش ' + fmt(pp) + '٪.';
+      }
+    }
+    /* --- یخبندان / گرما --- */
+    if (/یخبندان|یخ می|سرما|frost|freeze/.test(q) && d) {
+      var coldDay = -1;
+      for (var cj = 0; cj < d.time.length; cj++) if (d.temperature_2m_min[cj] <= 2) { coldDay = cj; break; }
+      return coldDay >= 0
+        ? 'بله، ' + dayName(coldDay) + ' کمینه دما به ' + fmt(d.temperature_2m_min[coldDay]) +
+          ' درجه می‌رسد؛ مراقب یخ‌زدگی لوله‌ها و جاده باش.'
+        : 'در ۷ روز آینده یخبندانی پیش‌بینی نمی‌شود؛ سردترین کمینه ' +
+          fmt(Math.min.apply(null, d.temperature_2m_min)) + ' درجه است.';
+    }
+    if (/گرما|گرم می|heat|داغ/.test(q) && d) {
+      var hotDay = d.temperature_2m_max.indexOf(Math.max.apply(null, d.temperature_2m_max));
+      return 'گرم‌ترین روز پیش رو ' + dayName(hotDay) + ' با بیشینه ' +
+        fmt(d.temperature_2m_max[hotDay]) + ' درجه است.';
+    }
+    /* --- مقایسه فردا با امروز --- */
+    if (/مقایسه|نسبت به امروز|گرمتر|سردتر|گرم‌تر|سرد‌تر/.test(q) && d && d.time[1]) {
+      var diff = d.temperature_2m_max[1] - d.temperature_2m_max[0];
+      return 'فردا ' + (Math.abs(diff) < 1 ? 'تقریباً مثل امروز' :
+        fmt(Math.abs(diff)) + ' درجه ' + (diff > 0 ? 'گرم‌تر' : 'سردتر') + ' از امروز') +
+        ' است؛ بیشینه ' + fmt(d.temperature_2m_max[1]) + ' درجه و ' + condName(d.weather_code[1]) + '.';
+    }
+    /* --- سفر / رانندگی --- */
+    if (/سفر|رانندگی|جاده|drive|trip/.test(q)) {
+      var risk = idxs(24).filter(function (i) {
+        return (h.precipitation_probability[i] || 0) >= 50 || (h.wind_gusts_10m[i] || 0) >= 55 ||
+          isSnow(h.weather_code[i]);
+      });
+      return risk.length
+        ? 'برای رانندگی در ۲۴ ساعت آینده حواست به ' + hourRange(risk) +
+          ' باشد؛ بارش یا باد شدید پیش‌بینی می‌شود.'
+        : 'شرایط جاده در ۲۴ ساعت آینده آرام به نظر می‌رسد؛ بارش یا باد خطرناکی پیش‌بینی نمی‌شود.';
+    }
     /* --- روز مشخص / عمومی --- */
     if (d && d.time[off] != null && (/فردا|پس|امروز|هوا چطور|وضعیت|tomorrow|today|weather/.test(q) || off > 0)) {
       var conf = global.WX ? global.WX.confidence(d._tempSpread[off], d._nModels[off] || data.nModels, off * 24 + 12) : null;
@@ -206,12 +281,46 @@
       ' کیلومتر بر ساعت. می‌توانی درباره باران، لباس فردا، سردترین ساعت، باد یا آخر هفته بپرسی.';
   }
 
+
+  /* جواب غنی: متن + کارت ساعتی کوچک برای سؤال‌های زمانی/بارشی */
+  function answerRich(question, data, cityName, opts) {
+    var text = answer(question, data, cityName, opts);
+    var hours = null;
+    try {
+      var q = norm(question);
+      if (data && data.hourly && /باران|بارش|برف|rain|snow|چند ساعت|ساعت آینده|امشب|فردا|tomorrow|tonight/.test(q)) {
+        var h = data.hourly, cur = data.current;
+        var start = Math.max(0, h.time.findIndex(function (t) {
+          return t.slice(0, 13) >= (cur.time || '').slice(0, 13);
+        }));
+        var from = start;
+        if (/فردا|tomorrow/.test(q) && data.daily && data.daily.time[1]) {
+          var fi = h.time.findIndex(function (t) { return t.slice(0, 10) === data.daily.time[1]; });
+          if (fi >= 0) from = fi + 6;
+        }
+        hours = [];
+        for (var k = 0; k < 8 && from + k * 2 < h.time.length; k++) {
+          var i = from + k * 2;
+          hours.push({
+            time: pn(h.time[i].slice(11, 16)),
+            temp: h.temperature_2m[i],
+            pop: h.precipitation_probability[i],
+            code: h.weather_code[i],
+            hour: +h.time[i].slice(11, 13)
+          });
+        }
+        if (hours.length < 3) hours = null;
+      }
+    } catch (e) { hours = null; }
+    return { text: text, hours: hours };
+  }
+
   var SUGGESTIONS = [
     'باران کی می‌آید؟', 'فردا چه بپوشم؟', 'سردترین ساعت کی است؟',
     'آخر هفته چطور است؟', 'بهترین زمان بیرون رفتن؟', 'باد چقدر شدید می‌شود؟',
     'بهترین روز هفته کدام است؟', '۶ ساعت آینده چه می‌شود؟'
   ];
-  var api = { answer: answer, clothing: clothing, norm: norm, SUGGESTIONS: SUGGESTIONS };
+  var api = { answer: answer, answerRich: answerRich, clothing: clothing, norm: norm, SUGGESTIONS: SUGGESTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.WXA = api;
 })(typeof window !== 'undefined' ? window : globalThis);
