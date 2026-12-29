@@ -269,7 +269,8 @@ section:nth-of-type(4){animation-delay:.15s}
 
 /* ===== دستیار محلی — تجربه چت مدرن ===== */
 .assistant{overflow:hidden;display:flex;flex-direction:column}
-.as-head{display:flex;align-items:center;gap:11px;padding:15px 18px 13px;border-bottom:1px solid var(--line);
+.assistant svg{width:20px;height:20px;flex:none} /* سقف اندازه آیکون‌ها؛ هرگز غول‌پیکر نشوند */
+.as-head{display:flex;align-items:center;gap:10px;padding:13px 16px 11px;border-bottom:1px solid var(--line);
   background:linear-gradient(180deg,var(--card2),var(--card))}
 .as-avatar{width:40px;height:40px;border-radius:13px;flex-shrink:0;display:grid;place-items:center;color:#fff;
   background:linear-gradient(135deg,var(--accent),#155e8a);box-shadow:0 6px 16px rgba(14,127,168,.35)}
@@ -281,7 +282,7 @@ section:nth-of-type(4){animation-delay:.15s}
 .as-clear{margin-inline-start:auto;background:var(--soft);border:1px solid var(--line);color:var(--muted);
   border-radius:999px;padding:6px 13px;font-size:.72rem;font-weight:700;transition:color .2s,border-color .2s}
 .as-clear:hover{color:var(--bad);border-color:var(--bad)}
-.as-msgs{display:flex;flex-direction:column;gap:14px;max-height:430px;min-height:190px;overflow-y:auto;
+.as-msgs{display:flex;flex-direction:column;gap:12px;max-height:400px;overflow-y:auto;
   padding:20px 18px 8px;scroll-behavior:smooth;overscroll-behavior:contain}
 .as-msgs::-webkit-scrollbar{width:5px}
 .as-msgs::-webkit-scrollbar-thumb{background:var(--track);border-radius:99px}
@@ -311,10 +312,10 @@ section:nth-of-type(4){animation-delay:.15s}
 .as-typing i{width:7px;height:7px;border-radius:50%;background:var(--faint);animation:asDot 1.15s infinite}
 .as-typing i:nth-child(2){animation-delay:.16s}.as-typing i:nth-child(3){animation-delay:.32s}
 @keyframes asDot{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-5px);opacity:1}}
-.as-empty{text-align:center;padding:14px 12px 4px;animation:asIn .4s ease both}
-.as-empty .as-big{width:56px;height:56px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;
+.as-empty{text-align:center;padding:6px 12px 2px;animation:asIn .4s ease both}
+.as-empty .as-big{width:44px;height:44px;margin:0 auto 9px;border-radius:14px;display:grid;place-items:center;
   color:#fff;background:linear-gradient(135deg,var(--accent),#155e8a);box-shadow:0 10px 24px rgba(14,127,168,.32)}
-.as-empty .as-big svg{width:28px;height:28px}
+.as-empty .as-big svg{width:22px;height:22px}
 .as-empty h3{font-size:1rem;font-weight:900}
 .as-empty p{font-size:.8rem;color:var(--muted);line-height:1.95;margin-top:5px}
 .as-chips{display:flex;gap:8px;overflow-x:auto;padding:13px 18px 5px;scrollbar-width:none;

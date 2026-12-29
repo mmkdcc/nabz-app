@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=4">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -32,11 +32,11 @@
   <div class="loader"><div class="ring"></div>در حال ترکیب ۱۰ مدل جهانی…</div>
 </main>
 
-<script src="assets/engine.js"></script>
-<script src="assets/ui.js"></script>
-<script src="assets/settings.js"></script>
-<script src="assets/assistant.js"></script>
-<script src="assets/panel.js"></script>
+<script src="assets/engine.js?v=4"></script>
+<script src="assets/ui.js?v=4"></script>
+<script src="assets/settings.js?v=4"></script>
+<script src="assets/assistant.js?v=4"></script>
+<script src="assets/panel.js?v=4"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -146,11 +146,10 @@ function render(data,opts){
     '<button type="button" class="as-clear" id="asClear" aria-label="پاک کردن گفتگو">گفتگوی تازه</button></div>'+
     '<div class="as-msgs" id="asMsgs" aria-live="polite" aria-label="گفتگو با دستیار">'+asChatHtml()+'</div>'+
     '<div class="as-chips" role="group" aria-label="سؤال‌های پیشنهادی">'+
-      WXA.SUGGESTIONS.map(q=>'<button type="button" class="as-chip">'+esc(q)+'</button>').join('')+'</div>'+
+      WXA.SUGGESTIONS.slice(0,4).map(q=>'<button type="button" class="as-chip">'+esc(q)+'</button>').join('')+'</div>'+
     '<form class="as-form" id="asForm"><input id="asInput" type="text" enterkeyhint="send" '+
       'placeholder="از دستیار بپرس؛ مثلاً باران کی می‌آید؟" aria-label="سؤال از دستیار" autocomplete="off">'+
       '<button type="submit" class="as-send" id="asSend" aria-label="ارسال سؤال">'+UI.icon('send')+'</button></form>'+
-    '<p class="as-note">دستیار روی دستگاه تو کار می‌کند و داده‌ای از گوشی خارج نمی‌شود؛ جواب‌ها از ترکیب ۱۰ مدل همین صفحه محاسبه می‌شوند.</p>'+
     '</div></section>';
 
   /* ---------- ساعتی ---------- */
