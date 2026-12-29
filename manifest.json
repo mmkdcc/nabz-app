@@ -21,5 +21,12 @@
       "purpose": "any maskable"
     }
   ],
-  "scope": "."
+  "scope": ".",
+  "lang": "fa",
+  "dir": "rtl",
+  "id": "./index.html",
+  "categories": [
+    "weather",
+    "utilities"
+  ]
 }
