@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0a0d12">
+<meta name="theme-color" content="#eef3f8">
 <meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — قائمشهر و همه شهرهای ایران و جهان">
 <meta property="og:type" content="website">
 <meta property="og:title" content="آب و هوا | پیش‌بینی دقیق">
@@ -65,6 +65,8 @@
 
 <script src="assets/engine.js"></script>
 <script src="assets/ui.js"></script>
+<script src="assets/settings.js"></script>
+<script src="assets/panel.js"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -73,15 +75,17 @@ const {pn,fmt}=UI;
 (async function(){
   const badge=document.getElementById('liveBadge');
   try{
-    const raw=await WX.fetchForecast(36.4631,52.8604);
+    const DC=WXS.store.get().defaultCity||{n:'قائمشهر، مازندران',lat:36.4631,lon:52.8604};
+    document.querySelector('.live-city').textContent=DC.n;
+    const raw=await WX.fetchForecast(DC.lat,DC.lon);
     const d=WX.merge(raw),cur=d.current;
     document.getElementById('liveIcon').innerHTML=UI.icon(UI.condIcon(cur.weather_code,cur.is_day));
-    document.getElementById('liveTemp').innerHTML=fmt(cur.temperature_2m)+'<sup>°</sup>';
-    document.getElementById('liveCond').textContent=UI.condName(cur.weather_code)+' • احساس '+fmt(cur.apparent_temperature)+'°';
+    document.getElementById('liveTemp').innerHTML=fmt(WXS.temp(cur.temperature_2m))+'<sup>°</sup>';
+    document.getElementById('liveCond').textContent=UI.condName(cur.weather_code)+' • احساس '+fmt(WXS.temp(cur.apparent_temperature))+'°';
     const conf=WX.confidence(cur._tempSpread,cur._nModels||d.nModels,0);
     document.getElementById('liveMeta').innerHTML=
-      '<span>بیشینه <b>'+fmt(d.daily.temperature_2m_max[0])+'°</b></span>'+
-      '<span>کمینه <b>'+fmt(d.daily.temperature_2m_min[0])+'°</b></span>'+
+      '<span>بیشینه <b>'+fmt(WXS.temp(d.daily.temperature_2m_max[0]))+'°</b></span>'+
+      '<span>کمینه <b>'+fmt(WXS.temp(d.daily.temperature_2m_min[0]))+'°</b></span>'+
       '<span>رطوبت <b>'+fmt(cur.relative_humidity_2m)+'٪</b></span>'+
       '<span>باد <b>'+fmt(cur.wind_speed_10m)+' km/h</b></span>'+
       (conf!=null?'<span>اطمینان <b>'+pn(conf)+'٪</b></span>':'');

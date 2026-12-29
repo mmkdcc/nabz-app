@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ویجت آب و هوا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body{background:transparent;min-height:auto}
+  .w{margin:0 auto;padding:10px}
+  .w-card{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);
+    border-radius:20px;padding:18px;box-shadow:var(--shadow);color:var(--text)}
+  .w-top{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;font-weight:800}
+  .w-badge{font-size:.62rem;color:var(--good);border:1px solid var(--good);border-radius:999px;padding:2px 8px}
+  .w-main{display:flex;align-items:center;gap:14px;margin-top:8px}
+  .w-icon{width:54px;height:54px;color:var(--accent);flex-shrink:0}
+  .w-icon svg{width:100%;height:100%}
+  .w-temp{font-size:3.2rem;font-weight:200;line-height:1}
+  .w-cond{color:var(--muted);font-size:.84rem}
+  .w-meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;padding-top:12px;
+    border-top:1px solid var(--line);font-size:.74rem;color:var(--muted)}
+  .w-meta b{color:var(--text)}
+  .w-days{display:flex;gap:6px;margin-top:14px}
+  .w-day{flex:1;text-align:center;background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:9px 2px;font-size:.66rem;color:var(--faint)}
+  .w-day .wd-icon{width:22px;height:22px;margin:4px auto;color:var(--muted)}
+  .w-day .wd-icon svg{width:100%;height:100%}
+  .w-day b{display:block;color:var(--text);font-size:.8rem}
+  .w-day .wd-pop{color:var(--rain);font-weight:700}
+  .w.compact .w-days,.w.compact .w-meta{display:none}
+  .w.compact .w-temp{font-size:2.4rem}
+  .w.wide{max-width:720px}.w.medium{max-width:420px}.w.compact{max-width:300px}
+</style>
+</head>
+<body>
+<div class="w medium" id="w">
+  <a class="w-card" id="card" href="weather.html" target="_blank" rel="noopener" aria-label="پیش‌بینی کامل">
+    <div class="w-top"><span id="city">قائمشهر</span><span class="w-badge" id="badge">…</span></div>
+    <div class="w-main">
+      <div class="w-icon" id="icon"></div>
+      <div><div class="w-temp num" id="temp">—°</div><div class="w-cond" id="cond">در حال دریافت…</div></div>
+    </div>
+    <div class="w-meta" id="meta"></div>
+    <div class="w-days" id="days"></div>
+  </a>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/settings.js"></script>
+<script>
+'use strict';
+/* پارامترها: ?name=تهران&lat=35.69&lon=51.39&size=compact|medium|wide&theme=light|dark|auto&unit=c|f&refresh=15 */
+const p=new URLSearchParams(location.search);
+const saved=WXS.store.get();
+const CITY={
+  n:p.get('name')||(saved.defaultCity&&saved.defaultCity.n)||'قائمشهر',
+  lat:parseFloat(p.get('lat'))||(saved.defaultCity&&saved.defaultCity.lat)||36.4631,
+  lon:parseFloat(p.get('lon'))||(saved.defaultCity&&saved.defaultCity.lon)||52.8604
+};
+const size=['compact','medium','wide'].includes(p.get('size'))?p.get('size'):'medium';
+document.getElementById('w').className='w '+size;
+const theme=p.get('theme');
+if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;
+const unit=p.get('unit')==='f'?'f':'c';
+const fmtT=v=>UI.fmt(unit==='f'&&v!=null?v*9/5+32:v);
+document.getElementById('city').textContent=CITY.n;
+document.getElementById('card').href='weather.html?name='+encodeURIComponent(CITY.n)+'&lat='+CITY.lat+'&lon='+CITY.lon;
+document.getElementById('icon').innerHTML=UI.icon('cloudSun');
+const DN=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+async function load(){
+  try{
+    const raw=await WX.fetchForecast(CITY.lat,CITY.lon);
+    const d=WX.merge(raw),cur=d.current;
+    document.getElementById('icon').innerHTML=UI.icon(UI.condIcon(cur.weather_code,cur.is_day));
+    document.getElementById('temp').textContent=fmtT(cur.temperature_2m)+'°';
+    document.getElementById('cond').textContent=UI.condName(cur.weather_code)+' • احساس '+fmtT(cur.apparent_temperature)+'°';
+    document.getElementById('badge').textContent='زنده • '+UI.pn(d.nModels)+' مدل';
+    document.getElementById('meta').innerHTML=
+      '<span>بیشینه <b>'+fmtT(d.daily.temperature_2m_max[0])+'°</b></span>'+
+      '<span>کمینه <b>'+fmtT(d.daily.temperature_2m_min[0])+'°</b></span>'+
+      '<span>رطوبت <b>'+UI.fmt(cur.relative_humidity_2m)+'٪</b></span>'+
+      '<span>باد <b>'+UI.fmt(cur.wind_speed_10m)+' km/h</b></span>';
+    const n=size==='wide'?7:4;
+    document.getElementById('days').innerHTML=d.daily.time.slice(0,n).map((t,i)=>{
+      const pop=d.daily.precipitation_probability_max[i];
+      return '<div class="w-day">'+(i===0?'امروز':DN[new Date(t+'T12:00:00Z').getUTCDay()].slice(0,3))+
+        '<div class="wd-icon">'+UI.icon(UI.condIcon(d.daily.weather_code[i],1))+'</div>'+
+        '<b>'+fmtT(d.daily.temperature_2m_max[i])+'°</b>'+fmtT(d.daily.temperature_2m_min[i])+'°'+
+        '<div class="wd-pop">'+(pop!=null&&pop>=10?UI.pn(Math.round(pop))+'٪':'&nbsp;')+'</div></div>';
+    }).join('');
+  }catch(e){
+    document.getElementById('badge').textContent='آفلاین';
+    document.getElementById('cond').textContent='داده در دسترس نیست';
+  }
+}
+load();
+const refreshMin=Math.max(5,parseInt(p.get('refresh'))||15);
+setInterval(load,refreshMin*60*1000);
+</script>
+</body>
+</html>

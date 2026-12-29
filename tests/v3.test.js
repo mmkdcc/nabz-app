@@ -1,0 +1,89 @@
+/* تست دستیار محلی و منطق اعلان‌ها */
+'use strict';
+require('../assets/ui.js');
+const WXA = require('../assets/assistant.js');
+const WXS = require('../assets/settings.js');
+
+let pass = 0, fail = 0;
+function check(name, cond, extra) {
+  if (cond) { pass++; console.log('✓', name); }
+  else { fail++; console.log('✗', name, extra || ''); }
+}
+
+/* داده نمونه: امروز بارانی از ساعت ۱۴، فردا آفتابی */
+function fixture() {
+  const time = [], temp = [], pop = [], code = [], gust = [], prec = [], feels = [];
+  for (let day = 0; day < 7; day++) {
+    for (let hr = 0; hr < 24; hr++) {
+      time.push(`2026-12-${29 + day}T${String(hr).padStart(2, '0')}:00`);
+      const base = day === 0 ? 8 + hr * 0.3 : 14 + hr * 0.4;
+      temp.push(base); feels.push(base - 2);
+      const rainy = day === 0 && hr >= 14 && hr <= 18;
+      pop.push(rainy ? 80 : 5); code.push(rainy ? 63 : 1);
+      gust.push(day === 0 && hr === 15 ? 62 : 18);
+      prec.push(rainy ? 1.2 : 0);
+    }
+  }
+  return {
+    current: { time: '2026-12-29T10:00', temperature_2m: 11, apparent_temperature: 9,
+      relative_humidity_2m: 70, weather_code: 2, wind_speed_10m: 14, wind_gusts_10m: 25 },
+    hourly: { time, temperature_2m: temp, apparent_temperature: feels,
+      precipitation_probability: pop, precipitation: prec, weather_code: code,
+      wind_gusts_10m: gust, wind_speed_10m: gust.map(() => 14), uv_index: temp.map(() => 2) },
+    daily: {
+      time: [0,1,2,3,4,5,6].map(i => `2026-12-${29 + i}`),
+      weather_code: [63, 0, 1, 2, 0, 1, 3],
+      temperature_2m_max: [15, 22, 20, 18, 23, 21, 16],
+      temperature_2m_min: [6, 10, 9, 8, 11, 10, 7],
+      precipitation_probability_max: [80, 5, 10, 20, 0, 15, 40],
+      precipitation_sum: [6, 0, 0, 0.2, 0, 0, 1],
+      wind_gusts_10m_max: [62, 25, 30, 28, 22, 26, 35],
+      uv_index_max: [2, 5, 4, 3, 6, 5, 2],
+      sunrise: Array(7).fill('2026-12-29T07:05'), sunset: Array(7).fill('2026-12-29T17:10'),
+      _tempSpread: Array(7).fill(1), _nModels: Array(7).fill(10)
+    },
+    nModels: 10
+  };
+}
+const data = fixture();
+
+let a = WXA.answer('باران کی می‌آید؟', data, 'قائمشهر');
+check('باران با ساعت دقیق', /۱۴/.test(a) && /۸۰٪/.test(a), a);
+a = WXA.answer('فردا چه بپوشم؟', data, 'قائمشهر');
+check('پیشنهاد لباس فردا', /فردا/.test(a) && a.length > 30, a);
+a = WXA.answer('سردترین ساعت کی است؟', data, 'قائمشهر');
+check('سردترین ساعت', /سردترین/.test(a), a);
+a = WXA.answer('باد چقدر شدید می‌شود؟', data, 'قائمشهر');
+check('باد با تندباد', /۶۲/.test(a), a);
+a = WXA.answer('when will it rain?', data, 'Qaemshahr');
+check('سؤال انگلیسی باران', a.length > 20, a);
+a = WXA.answer('بهترین روز هفته کدام است؟', data, 'قائمشهر');
+check('بهترین روز', /بهترین روز/.test(a), a);
+a = WXA.answer('۶ ساعت آینده چه می‌شود؟', data, 'قائمشهر');
+check('خلاصه ۶ ساعت', /۶ ساعت/.test(a), a);
+a = WXA.answer('سلام', data, 'قائمشهر');
+check('پاسخ عمومی با دمای فعلی', /۱۱/.test(a), a);
+
+/* اعلان‌ها */
+const s = JSON.parse(JSON.stringify(WXS.DEFAULTS));
+s.notify.enabled = true;
+let alerts = WXS.evaluateAlerts(data, s, new Date(2026, 11, 29, 10, 0), { us_aqi: 180 });
+const ids = alerts.map(x => x.id);
+check('اعلان باران', ids.includes('rain'), ids.join(','));
+check('اعلان باد شدید', ids.includes('wind'), ids.join(','));
+check('اعلان کیفیت هوا', ids.includes('aqi'), ids.join(','));
+alerts = WXS.evaluateAlerts(data, s, new Date(2026, 11, 29, 23, 30), null);
+check('ساعت سکوت جلوی اعلان را می‌گیرد', alerts.length === 0, JSON.stringify(alerts));
+s.notify.enabled = false;
+check('اعلان خاموش = بدون هشدار',
+  WXS.evaluateAlerts(data, s, new Date(2026, 11, 29, 10, 0), null).length === 0);
+
+/* واحدها و تم */
+check('تبدیل فارنهایت', Math.abs(WXS.temp(0, { tempUnit: 'f' }) - 32) < 0.01);
+check('تبدیل باد m/s', Math.abs(WXS.wind(36, { windUnit: 'ms' }) - 10) < 0.01);
+check('تم روشن صریح', WXS.resolvedTheme({ theme: 'light' }) === 'light');
+check('ساعت سکوت نیمه‌شب', WXS.inQuietHours(new Date(2026, 0, 1, 2, 0), '23:00', '07:00') === true);
+check('خارج ساعت سکوت', WXS.inQuietHours(new Date(2026, 0, 1, 12, 0), '23:00', '07:00') === false);
+
+console.log(`\n${pass} پاس، ${fail} رد`);
+process.exit(fail ? 1 : 0);
