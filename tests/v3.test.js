@@ -106,5 +106,46 @@ check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('ب�
   console.log('حافظه و نیت‌های v4 بررسی شد');
 }
 
+/* سناریوی اسکرین‌شات: زمینه روز و موضوع در پیگیری‌ها حفظ شود */
+{
+  const time=[],temp=[],pop=[],code=[],gust=[],prec=[],feels=[];
+  const days=['2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04'];
+  days.forEach((ds,day)=>{ for(let hr=0;hr<24;hr++){
+    time.push(`${ds}T${String(hr).padStart(2,'0')}:00`);
+    const base=7+hr*0.2; temp.push(base); feels.push(base-1);
+    const rainy=day===3&&hr>=9&&hr<=15; // جمعه ۹ تا ۱۶، اوج ۱۲
+    pop.push(rainy?(hr===12?99:70):5); code.push(rainy?61:2);
+    gust.push(20); prec.push(rainy?0.8:0);
+  }});
+  const fri={ current:{time:'2026-12-29T22:00',temperature_2m:7,apparent_temperature:6,
+      relative_humidity_2m:93,weather_code:0,wind_speed_10m:3,wind_gusts_10m:8},
+    hourly:{time,temperature_2m:temp,apparent_temperature:feels,precipitation_probability:pop,
+      precipitation:prec,weather_code:code,wind_gusts_10m:gust,wind_speed_10m:gust.map(()=>10),
+      uv_index:temp.map(()=>1)},
+    daily:{time:days,weather_code:[0,1,2,61,1,2,3],
+      temperature_2m_max:[12,13,11,9,14,13,12],temperature_2m_min:[5,6,5,7,6,5,4],
+      precipitation_probability_max:[5,10,20,99,10,15,30],precipitation_sum:[0,0,0.2,5.6,0,0,1],
+      wind_gusts_10m_max:Array(7).fill(30),uv_index_max:Array(7).fill(2),
+      sunrise:Array(7).fill('2026-12-29T07:05'),sunset:Array(7).fill('2026-12-29T17:10'),
+      _tempSpread:Array(7).fill(1),_nModels:Array(7).fill(10)}, nModels:10 };
+  const hist=[];
+  const ask=q=>{ const t=WXA.answer(q,fri,'قائمشهر',{history:hist.slice()});
+    hist.push({role:'me',text:q},{role:'bot',text:t}); return t; };
+  let t=ask('جمعه وضعیت هوا چیه');
+  check('سناریو: جمعه بارانی', /جمعه/.test(t)&&/۹۹٪/.test(t), t);
+  t=ask('از چه ساعتی');
+  check('سناریو: از چه ساعتی = بازه بارش جمعه', /جمعه/.test(t)&&/۰۹:۰۰/.test(t)&&/۱۶:۰۰/.test(t)&&/اوج/.test(t), t);
+  t=ask('تا کی ادامه داره');
+  check('سناریو: تا کی = همان بازه جمعه', /جمعه/.test(t)&&/۱۶:۰۰/.test(t), t);
+  t=ask('پس چی بپوشم');
+  check('سناریو: لباس جمعه با چتر', /جمعه/.test(t)&&/چتر/.test(t), t);
+  t=ask('فردا چی');
+  check('سناریو: فردا چی = لباس فردا', /فردا/.test(t), t);
+  check('نامفهوم = پرسش شفاف، نه متن آماده',
+    /نفهمیدم/.test(WXA.answer('این چیه واقعاً نمی‌دونم چی بگم',fri,'قائمشهر')));
+  check('چند قصد در یک پیام',
+    /بارش|باران/.test(WXA.answer('جمعه بارون کی میاد و چی بپوشم؟',fri,'قائمشهر')));
+}
+
 console.log(`\n${pass} پاس، ${fail} رد`);
 process.exit(fail ? 1 : 0);
