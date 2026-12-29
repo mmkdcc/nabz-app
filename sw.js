@@ -1,6 +1,6 @@
 /* Service worker: آفلاین برای پوسته سایت؛ داده آب‌وهوا همیشه تازه از شبکه */
-const CACHE = 'weather-shell-v1';
-const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'weather-shell-v2';
+const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'assets/style.css', 'assets/engine.js', 'assets/ui.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
