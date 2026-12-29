@@ -2,22 +2,33 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0a0e1a">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>جستجوی شهر | آب و هوا</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="description" content="پیش‌بینی ۷ روزه آب و هوا با میانگین چهار مدل جهانی — قائمشهر و همه شهرهای ایران و جهان">
+<meta property="og:type" content="website">
+<meta property="og:title" content="آب و هوا | پیش‌بینی ۷ روزه">
+<meta property="og:description" content="پیش‌بینی دقیق آب و هوا با میانگین چهار مدل جهانی ECMWF، GFS، ICON و Météo-France">
+<meta property="og:image" content="icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 *{margin:0;padding:0;box-sizing:border-box}
 body{
-  font-family:'Inter',-apple-system,BlinkMacSystemFont,Vazirmatn,sans-serif;
+  font-family:'Vazirmatn',-apple-system,BlinkMacSystemFont,sans-serif;
   background:#0a0e1a;color:#f1f5f9;
   min-height:100vh;padding:20px 16px 40px;
 }
 .top{max-width:480px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between}
 .back{color:#818cf8;text-decoration:none;font-size:.85rem;font-weight:600}
-.h-title{font-size:1.2rem;font-weight:800;background:linear-gradient(135deg,#f1f5f9,#94a3b8);-webkit-background-clip:text;-webkit-text-fill-color:center}
+.h-title{font-size:1.2rem;font-weight:800;background:linear-gradient(135deg,#f1f5f9,#94a3b8);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .search-wrap{position:relative;max-width:480px;margin:0 auto 6px}
 #q{
   width:100%;padding:14px 44px 14px 14px;border-radius:14px;border:1px solid rgba(99,102,241,.25);
@@ -50,7 +61,9 @@ body{
   padding:6px 13px;border-radius:20px;text-decoration:none;transition:all .2s;
 }
 .chip:hover{color:#fbbf24;border-color:rgba(251,191,36,.3)}
-.footer{max-width:480px;margin:34px auto 0;text-align:center;color:#334155;font-size:.65rem}
+.footer{max-width:480px;margin:34px auto 0;text-align:center;color:#64748b;font-size:.65rem}
+.city:focus-visible,.chip:focus-visible,.back:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -62,12 +75,12 @@ body{
 
 <div class="search-wrap">
   <span class="s-icon">🏙️</span>
-  <input id="q" type="search" placeholder="نام شهر رو بنویس… مثلاً ساری، تهران، شیراز" autocomplete="off">
+  <input id="q" type="search" placeholder="نام شهر رو بنویس… مثلاً ساری، تهران، شیراز" autocomplete="off" aria-label="جستجوی شهر" enterkeyhint="search">
   <button class="clear" id="clear" aria-label="پاک کردن">✕</button>
 </div>
 <div class="hint">حداقل ۲ حرف بنویس — همه شهرهای ایران و جهان پشتیبانی میشن</div>
 
-<div class="results" id="res"></div>
+<div class="results" id="res" aria-live="polite"></div>
 
 <div class="quick" id="quickBox">
   <div class="q-title">⚡ شهرهای پرطرفدار</div>
@@ -99,7 +112,6 @@ const IRAN_CITIES=[
 {n:"اراک",lat:34.0917,lon:48.4646,p:"مرکزی"},
 {n:"سنندج",lat:35.3219,lon:46.9862,p:"کردستان"},
 {n:"قزوین",lat:36.2797,lon:50.0049,p:"قزوین"},
-{n:"خرمشهر",lat:30.4269,lon:48.1746,p:"خوزستان"},
 {n:"گرگان",lat:36.8427,lon:54.4441,p:"گلستان"},
 {n:"ساری",lat:36.5633,lon:53.0601,p:"مازندران"},
 {n:"بجنورد",lat:37.4747,lon:57.329,p:"خراسان شمالی"},
@@ -129,11 +141,11 @@ const IRAN_CITIES=[
 {n:"بابل",lat:36.5513,lon:52.6784,p:"مازندران"},
 {n:"آمل",lat:36.4696,lon:52.3507,p:"مازندران"},
 {n:"نوشهر",lat:36.6536,lon:51.4962,p:"مازندران"},
-{n:"چالوس",lat:36.6536,lon:51.4962,p:"مازندران"},
+{n:"چالوس",lat:36.6552,lon:51.4215,p:"مازندران"},
 {n:"تنکابن",lat:36.8069,lon:50.8738,p:"مازندران"},
 {n:"رامسر",lat:36.8936,lon:50.6601,p:"مازندران"},
 {n:"محمودآباد",lat:36.3703,lon:52.26,p:"مازندران"},
-{n:"بابلسر",lat:36.5513,lon:52.6784,p:"مازندران"},
+{n:"بابلسر",lat:36.7030,lon:52.6570,p:"مازندران"},
 {n:"نور",lat:36.5717,lon:52.0119,p:"مازندران"},
 {n:"فریدون‌کنار",lat:36.55,lon:52.52,p:"مازندران"},
 {n:"بهشهر",lat:36.6833,lon:53.55,p:"مازندران"},
@@ -144,9 +156,8 @@ const IRAN_CITIES=[
 {n:"کیاسر",lat:36.1833,lon:53.4,p:"مازندران"},
 {n:"جلین",lat:36.75,lon:53.6,p:"مازندران"},
 {n:"ملایر",lat:34.2969,lon:48.8236,p:"همدان"},
-{n:"تویسركان",lat:34.8869,lon:48.4436,p:"همدان"},
+{n:"تویسرکان",lat:34.8869,lon:48.4436,p:"همدان"},
 {n:"اسدآباد",lat:34.7812,lon:48.1189,p:"همدان"},
-{n:"بهر",lat:34.0,lon:49.6,p:"لرستان"},
 {n:"الیگودرز",lat:33.4,lon:49.7,p:"لرستان"},
 {n:"دورود",lat:33.5,lon:49.0333,p:"لرستان"},
 {n:"شهر بابک",lat:30.1167,lon:55.1333,p:"کرمان"},
@@ -163,9 +174,9 @@ const IRAN_CITIES=[
 {n:"فسا",lat:28.9383,lon:52.6556,p:"فارس"},
 {n:"آباده",lat:31.1594,lon:52.6512,p:"فارس"},
 {n:"اقلید",lat:30.9,lon:52.6833,p:"فارس"},
-{n:"استهبان",lat:27.2,lon:54.0333,p:"فارس"},
+{n:"استهبان",lat:29.1300,lon:54.0400,p:"فارس"},
 {n:"فیروزآباد",lat:28.8439,lon:52.5708,p:"فارس"},
-{n:"مهریز",lat:29.9167,lon:54.55,p:"فارس"},
+{n:"مهریز",lat:31.5833,lon:54.4500,p:"یزد"},
 {n:"خرمشهر",lat:30.4269,lon:48.1746,p:"خوزستان"},
 {n:"دزفول",lat:32.3813,lon:48.4061,p:"خوزستان"},
 {n:"اندیمشک",lat:32.46,lon:48.6742,p:"خوزستان"},
@@ -189,7 +200,7 @@ const IRAN_CITIES=[
 {n:"جاسک",lat:25.65,lon:57.7833,p:"هرمزگان"},
 {n:"حاجی‌آباد",lat:28.2833,lon:55.9,p:"هرمزگان"},
 {n:"رودان",lat:27.4333,lon:56.9333,p:"هرمزگان"},
-{n:"سبزهوار",lat:36.2122,lon:57.6819,p:"خراسان رضوی"},
+{n:"سبزوار",lat:36.2122,lon:57.6819,p:"خراسان رضوی"},
 {n:"نیشابور",lat:36.2133,lon:58.7958,p:"خراسان رضوی"},
 {n:"تربت حیدریه",lat:35.274,lon:59.2194,p:"خراسان رضوی"},
 {n:"قوچان",lat:37.106,lon:58.5095,p:"خراسان رضوی"},
@@ -244,7 +255,7 @@ const IRAN_CITIES=[
 {n:"محلات",lat:33.9,lon:50.45,p:"مرکزی"},
 {n:"خمین",lat:33.6333,lon:50.0833,p:"مرکزی"},
 {n:"ساوه",lat:35.0213,lon:50.3568,p:"مرکزی"},
-{n:"کميجان",lat:33.75,lon:50.0,p:"مرکزی"},
+{n:"کمیجان",lat:33.75,lon:50.0,p:"مرکزی"},
 {n:"تاکستان",lat:36.5167,lon:49.7,p:"قزوین"},
 {n:"آبیک",lat:36.0333,lon:50.5333,p:"قزوین"},
 {n:"بوئین زهرا",lat:36.0667,lon:49.3,p:"قزوین"},
@@ -292,7 +303,7 @@ function goCity(name,lat,lon){
  location.href=`weather.html?name=${encodeURIComponent(name)}&lat=${lat}&lon=${lon}`;
 }
 
-function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 
 function normalizeFa(s){
   // یک‌سازی حروف فارسی برای جستجوی بهتر
@@ -307,7 +318,8 @@ function localSearch(q){
 }
 async function apiSearch(q){
   try{
-    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=12&language=fa&format=json`);
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=12&language=fa&format=json`,{signal:ctrl?ctrl.signal:undefined});
+    if(!r.ok)return[];
     const d=await r.json();
     return (d.results||[]).map(c=>({
       name:c.name,lat:c.latitude,lon:c.longitude,
@@ -327,6 +339,7 @@ async function search(q){
   }
   // ۲) بعد API برای تکمیل (شهرهای خارجی و موارد غیرواقع)
   const api=await apiSearch(q);
+  if(q!==lastQ)return; // نتیجه قدیمی، کاربر متن را عوض کرده
   if(api.length){
     // ادغام بدون تکرار (بر اساس نام+استان)
     const seen=new Set(local.map(c=>normalizeFa(c.n)));
@@ -364,6 +377,7 @@ qEl.addEventListener('input',()=>{
  timer=setTimeout(()=>{lastQ=v;search(v)},400);
 });
 qEl.addEventListener("focus",()=>{setTimeout(()=>{qEl.scrollIntoView({block:"center",behavior:"smooth"})},300)});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 clearBtn.addEventListener('click',()=>{
  qEl.value='';clearBtn.style.display='none';
  resEl.innerHTML='';document.getElementById('quickBox').style.display='block';qEl.focus();

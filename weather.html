@@ -4,14 +4,25 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>آب و هوا | پیش‌بینی ۷ روزه</title>
+<meta name="theme-color" content="#0a0e1a">
+<meta name="description" content="پیش‌بینی ۷ روزه آب و هوا با میانگین چهار مدل جهانی — قائمشهر و همه شهرهای ایران و جهان">
+<meta property="og:type" content="website">
+<meta property="og:title" content="آب و هوا | پیش‌بینی ۷ روزه">
+<meta property="og:description" content="پیش‌بینی دقیق آب و هوا با میانگین چهار مدل جهانی ECMWF، GFS، ICON و Météo-France">
+<meta property="og:image" content="icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
 @keyframes spin{to{transform:rotate(360deg)}}
 *{margin:0;padding:0;box-sizing:border-box;overflow-anchor:none}
-body{font-family:'Inter',-apple-system,BlinkMacSystemFont,Vazirmatn,sans-serif;background:#080c18;color:#e2e8f0;min-height:100vh;overflow-x:hidden;overscroll-behavior:none;scroll-behavior:auto}
+body{font-family:'Vazirmatn',-apple-system,BlinkMacSystemFont,sans-serif;background:#080c18;color:#e2e8f0;min-height:100vh;overflow-x:hidden;overscroll-behavior:none;scroll-behavior:auto}
 .hero{padding:28px 20px 36px;text-align:center;position:relative;overflow:hidden}
 .hero::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.03) 0%,transparent 60%);animation:pulse 4s ease-in-out infinite}
 .hero-loc{font-size:.75rem;color:rgba(255,255,255,.75);letter-spacing:1px;margin-bottom:6px;position:relative;font-weight:600}
@@ -51,7 +62,6 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,Vazirmatn,sans-serif;b
 .day-card.open .d-arrow{transform:rotate(90deg);color:#38bdf8}
 .day-card:not(.open) .h-panel{display:none}
 .h-panel{padding:6px 14px 14px;border-top:1px solid rgba(255,255,255,.06);animation:panelIn .3s ease}
-.h-panel{padding:6px 14px 14px;border-top:1px solid rgba(255,255,255,.06);animation:panelIn .3s ease}
 @keyframes panelIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 .p-sec{margin-top:14px}
 .p-title{font-size:.7rem;color:#64748b;font-weight:600;margin-bottom:8px}
@@ -72,7 +82,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,Vazirmatn,sans-serif;b
 .summary-box{background:linear-gradient(135deg,rgba(59,130,246,.08),rgba(139,92,246,.08));border-radius:12px;padding:14px;margin-top:12px;border:1px solid rgba(99,102,241,.15)}
 .summary-text{font-size:.8rem;color:#e2e8f0;line-height:1.8;direction:rtl}
 .hint-bar{text-align:center;padding:10px;color:#475569;font-size:.7rem}
-.footer{text-align:center;padding:20px 14px 36px;color:#334155;font-size:.65rem}
+.footer{text-align:center;padding:20px 14px 36px;color:#64748b;font-size:.65rem}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .scroll-x::-webkit-scrollbar{height:3px}
 .scroll-x::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
@@ -106,8 +117,8 @@ const DEFAULT={n:"قائمشهر، مازندران",lat:36.4631,lon:52.8604};
 const p=new URLSearchParams(location.search);
 const CITY={
  n:p.get('name')||DEFAULT.n,
- lat:parseFloat(p.get('lat'))||DEFAULT.lat,
- lon:parseFloat(p.get('lon'))||DEFAULT.lon,
+ lat:(()=>{const v=parseFloat(p.get('lat'));return Number.isFinite(v)&&v>=-90&&v<=90?v:DEFAULT.lat})(),
+ lon:(()=>{const v=parseFloat(p.get('lon'));return Number.isFinite(v)&&v>=-180&&v<=180?v:DEFAULT.lon})(),
 };
 document.title=(CITY.n.split('،')[0])+" | آب و هوا";
 
@@ -161,19 +172,26 @@ async function main(silent){
   +"&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,weathercode,windspeed_10m"
   +"&timezone=Asia%2FTehran&forecast_days=7&models=ecmwf_ifs025,gfs_seamless,icon_seamless,meteofrance_seamless";
  let data;
- if(!silent)document.getElementById('app').innerHTML='<div class="loader"><span class="spin"></span>در حال دریافت اطلاعات آب و هوا…</div>';
+ if(!silent)document.getElementById('app').innerHTML='<div class="loader" role="status"><span class="spin"></span>در حال دریافت اطلاعات آب و هوا…</div>';
+ const cacheKey='wx:'+CITY.lat+','+CITY.lon;
  try{
-   const r=await fetch(url,{cache:'no-store'});
-   if(!r.ok)throw 0;
+   const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+   if(!r.ok)throw new Error('http '+r.status);
    data=await r.json();
+   if(data.error||!data.hourly)throw new Error(data.reason||'bad data');
+   try{localStorage.setItem(cacheKey,JSON.stringify({t:Date.now(),data}))}catch(_){}
  }catch(e){
-   if(!silent)document.getElementById('app').innerHTML='<div class="err">⚠️ خطا در دریافت داده‌ها<br><a href="index.html">بازگشت به خانه</a></div>';
-   return;
+   let cached=null;
+   try{cached=JSON.parse(localStorage.getItem(cacheKey)||'null')}catch(_){}
+   if(cached&&cached.data){render(cached.data,true);return true}
+   if(!silent)document.getElementById('app').innerHTML='<div class="err" role="alert">⚠️ خطا در دریافت داده‌ها؛ اتصال اینترنت را بررسی کن<br><button class="refresh-btn" onclick="main()">🔄 تلاش دوباره</button><br><a href="index.html">بازگشت به خانه</a></div>';
+   return false;
  }
  render(data);
+ return true;
 }
 
-function render(raw){
+function render(raw,fromCache){
 // --- Ensemble: میانگین‌گیری از همه مدل‌ها برای دقت حداکثری ---
 let data;
 if(raw.hourly.temperature_2m_ecmwf_ifs025){
@@ -187,7 +205,8 @@ if(raw.hourly.temperature_2m_ecmwf_ifs025){
   const INTEGER_VARS=new Set(['weathercode']); // مقادیر گسسته: میانگین نمیگیریم، رایج‌ترین رو برمیداریم
   for(const base in models){
     // collect all per-model arrays for this variable
-    const arrs=Object.keys(h).filter(k=>k.startsWith(base+'_')).map(k=>h[k]);
+    const SUFFIXES=['_ecmwf_ifs025','_gfs_seamless','_icon_seamless','_meteofrance_seamless'];
+    const arrs=SUFFIXES.map(sfx=>h[base+sfx]).filter(Array.isArray);
     if(arrs.length<=1){merged[base]=arrs[0]||h[models[base]];continue}
     if(INTEGER_VARS.has(base)){
       // mode: رایج‌ترین کد بین مدل‌ها (کد معتبر WMO تضمین میشه)
@@ -206,7 +225,15 @@ if(raw.hourly.temperature_2m_ecmwf_ifs025){
       });
     }
   }
-  data={current:raw.current,hourly:merged};
+  // current هم ممکن است پسوند مدل داشته باشد: میانگین بگیر
+  const cur={};
+  const curKeys=new Set(Object.keys(raw.current||{}).map(k=>k.replace(/_(ecmwf_ifs025|gfs_seamless|icon_seamless|meteofrance_seamless)$/,'')));
+  for(const base of curKeys){
+    const vals=['','_ecmwf_ifs025','_gfs_seamless','_icon_seamless','_meteofrance_seamless']
+      .map(sfx=>raw.current[base+sfx]).filter(v=>typeof v==='number');
+    cur[base]=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:raw.current[base];
+  }
+  data={current:cur,hourly:merged};
 }else{
   data=raw; // fallback تک‌مدلی
 }
@@ -225,11 +252,12 @@ const hero=`<div class="hero" style="background:${cgrad}">
 <div class="hd"><span class="hd-l">🌡️ فشار</span><span class="hd-v">${pn(Math.round(cur.pressure_msl||0))} hPa</span></div>
 <div class="hd"><span class="hd-l">${uvE(cur.temperature_2m)} احساس</span><span class="hd-v">${pn(Math.round(cur.apparent_temperature))}°</span></div>
 </div>
-<div class="hero-btns"><a class="search-link" href="city.html">🔎 جستجوی شهر دیگر</a><a class="home-link" href="index.html">🏠 صفحه اصلی</a></div><div class="refresh-wrap"><button class="refresh-btn" id="refreshBtn">🔄 بروزرسانی</button></div>`;
+<div class="hero-btns"><a class="search-link" href="city.html">🔎 جستجوی شهر دیگر</a><a class="home-link" href="index.html">🏠 صفحه اصلی</a></div><div class="refresh-wrap"><button class="refresh-btn" id="refreshBtn">🔄 بروزرسانی</button></div>${fromCache?'<div class="hint-bar">📴 داده ذخیره‌شده (آفلاین)</div>':''}</div>`;
 
 // ---- 24h temp chart ----
-const temps24=hrl.temperature_2m.slice(0,24);
-const hours24=hrl.time.slice(0,24).map(t=>+t.slice(11,13));
+const nowIdx=Math.max(0,hrl.time.findIndex(t=>t.slice(0,13)>=(cur.time||'').slice(0,13)));
+const temps24=hrl.temperature_2m.slice(nowIdx,nowIdx+24);
+const hours24=hrl.time.slice(nowIdx,nowIdx+24).map(t=>+t.slice(11,13));
 const CW=560,CH=150,PL=30,PR=10,PT=25,PB=28;
 const pw=CW-PL-PR,ph=CH-PT-PB;
 const tmin=Math.min(...temps24)-2,tmax=Math.max(...temps24)+2,tr=tmax-tmin||1;
@@ -260,9 +288,9 @@ ${dots}${xlabels}
 
 // ---- precip bars ----
 let pop="";
-for(let i=0;i<Math.min(18,hrl.time.length);i++){
+for(let i=nowIdx;i<Math.min(nowIdx+18,hrl.time.length);i++){
  const h=+hrl.time[i].slice(11,13);
- const p_=hrl.precipitation_probability?hrl.precipitation_probability[i]??0:0;
+ const p_=Math.max(0,Math.min(100,Math.round(hrl.precipitation_probability?hrl.precipitation_probability[i]??0:0)));
  const bc=p_>50?"#3b82f6":p_>20?"#818cf8":"#334155";
  pop+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;"><span style="width:30px;font-size:.65rem;color:#94a3b8;text-align:left;font-family:monospace;">${String(h).padStart(2,'0')}</span><div style="flex:1;height:7px;background:#1e293b;border-radius:4px;overflow:hidden;"><div style="width:${p_}%;height:100%;background:${bc};border-radius:4px;"></div></div><span style="width:28px;font-size:.65rem;color:${bc};text-align:right;font-weight:600;">${p_}%</span></div>`;
 }
@@ -393,18 +421,21 @@ document.getElementById('refreshBtn').addEventListener('click',async function(){
   if(b.disabled)return;
   b.disabled=true;b.classList.add('refreshing');
   b.innerHTML='<span class="btn-spin"></span> در حال بروزرسانی…';
-  try{await main(true)}catch(e){}
-  b.disabled=false;b.classList.remove('refreshing');
-  b.textContent='✓ بروزرسانی شد';
+  let ok=false;
+  try{ok=await main(true)}catch(e){}
+  const nb=document.getElementById('refreshBtn')||b;
+  nb.disabled=false;nb.classList.remove('refreshing');
+  nb.textContent=ok?'✓ بروزرسانی شد':'⚠️ ناموفق، دوباره بزن';
   const t=document.getElementById('updTime');
   if(t){t.textContent=new Date().toLocaleString('fa-IR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});t.style.animation='none';void t.offsetWidth;t.style.animation='updPop .6s ease';}
   document.getElementById('app').classList.remove('refreshing-flash');void document.getElementById('app').offsetWidth;document.getElementById('app').classList.add('refreshing-flash');
-  setTimeout(()=>{b.textContent='🔄 بروزرسانی'},2500);
+  setTimeout(()=>{const x=document.getElementById('refreshBtn');if(x)x.textContent='🔄 بروزرسانی'},2500);
 });
 }
 
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 main();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
