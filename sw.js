@@ -1,6 +1,6 @@
 /* Service worker: آفلاین برای پوسته سایت؛ داده آب‌وهوا همیشه تازه از شبکه */
-const CACHE = 'weather-shell-v2';
-const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'assets/style.css', 'assets/engine.js', 'assets/ui.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'weather-shell-v3';
+const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'assets/style.css', 'assets/engine.js', 'assets/ui.js', 'assets/settings.js', 'assets/assistant.js', 'assets/panel.js', 'widget.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -33,4 +33,12 @@ self.addEventListener('fetch', e => {
       return resp;
     }))
   );
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) if ('focus' in c) return c.focus();
+    return clients.openWindow('./weather.html');
+  }));
 });
