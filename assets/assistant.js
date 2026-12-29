@@ -140,7 +140,7 @@
     return { hour: hh, minute: m[2] ? +m[2] : 0 };
   }
   function findFocus(q) {
-    if (/تا کی|تا چه ساعت|کی تمام|تمام می‌شود|ادامه دارد|ادامه داره/.test(q)) return 'end';
+    if (/تا کی|تا چه ساعت|کی تمام|تمام می‌شود|ادامه دارد|ادامه داره|بند می‌آید|بند میاد|قطع می‌شود/.test(q)) return 'end';
     if (/از چه ساعت|چه ساعتی|کی شروع|شروع می‌شود|ساعت چند/.test(q)) return 'start';
     if (/اوج|شدیدترین لحظه|بیشترین.*کی/.test(q)) return 'peak';
     if (/چقدر طول|چند ساعت طول|مدت/.test(q)) return 'duration';
@@ -169,7 +169,7 @@
     ['feels', 8, /دمای احساسی|احساس می‌شود|حس می‌شود|feels/],
     ['outside', 8, /بیرون|پیاده|ورزش|دویدن|دوچرخه|پیک‌نیک|پیک نیک|run|walk|outside|picnic/],
     ['wind', 8, /باد|طوفان|wind|storm/],
-    ['rain', 8, /باران|بارش|برف|چتر|rain|snow|umbrella/],
+    ['rain', 8, /باران|بارش|برف|چتر|می بارد|می باره|ببارد|باریدن|rain|snow|umbrella/],
     ['nexthours', 8, /چند ساعت (دیگر|آینده)|ساعت‌های آینده|ساعت آینده|next hours/],
     ['temp', 7, /دما|چند درجه|سرد می‌شود|گرم می‌شود|سرد است|گرم است|گرم‌تر|سردتر|سرما|گرما|داغ/],
     ['weather', 5, /وضعیت|هوا چطور|هوا چیست|هوا چه|هوا الآن|الآن چطور|weather|forecast|پیش‌بینی|پیش بینی/]
@@ -189,6 +189,18 @@
     return 'question';
   }
   var FOLLOW_RE = /^(پس|خب|و|چرا|چطور|بعدش|بعد از آن)( |$)|چی شد|پس چی|همان|آن روز|آنجا|ادامه|اوجش|ببرم|نظرت|از چه ساعت|تا کی|تا چه ساعت/;
+  /* مدل معنایی سبک (assets/semantic.js + semantic-model.js): وقتی قانون
+   * مطمئن نیست، قصد را از روی معنا حدس می‌زند؛ قانون قوی همیشه برنده است. */
+  var MODEL_TOPICS = { rain: 1, clothes: 1, temp: 1, wind: 1, humidity: 1,
+    feels: 1, uv: 1, aqi: 1, sun: 1, frost: 1, fog: 1, pressure: 1,
+    outside: 1, farm: 1, fish: 1, photo: 1, swim: 1, camp: 1, trip: 1,
+    bestday: 1, extreme: 1, nexthours: 1, weather: 1 };
+  function modelGuess(question) {
+    try {
+      if (!global.WXSEM || !global.WXSEM.predict) return null;
+      return global.WXSEM.predict(question);
+    } catch (e) { return null; }
+  }
   function parseUtterance(question, data) {
     var q = norm(question);
     var days = findDays(q, data);
@@ -197,10 +209,32 @@
     var scored = scoreTopics(q);
     var act = speechAct(q);
     var focus = findFocus(q);
+    var model = null, modelUsed = false;
+    /* مدل فقط وقتی صدا زده می‌شود که قانون ضعیف یا عمومی باشد */
+    if (act === 'question' && scored.score < 8) {
+      model = modelGuess(question);
+      if (model && model.prob >= 0.45 && model.margin >= 0.12) {
+        var ml = model.label;
+        if (MODEL_TOPICS[ml] && (scored.score === 0 || scored.topic === 'weather' ||
+            (scored.score <= 7 && model.prob >= 0.8))) {
+          scored = { topic: ml, score: 6 };
+          modelUsed = true;
+        } else if ((ml === 'correction' || ml === 'confirm') && scored.score === 0) {
+          act = ml; modelUsed = true;
+        } else if (ml.indexOf('follow_') === 0 && !focus) {
+          focus = ml.slice(7); modelUsed = true;
+        } else if (ml === 'compare' && days.length >= 1 && scored.score <= 7) {
+          scored = { topic: scored.topic || 'temp', score: 6 };
+          modelUsed = true;
+          model._compare = true;
+        }
+      }
+    }
     var period = findPeriod(q);
     var week = /این هفته|هفته آینده|هفته پیش رو|در هفته/.test(q);
     var compare = act === 'question' && (days.length >= 2 ||
-      (/گرم‌تر|سردتر|بهتر است|مقایسه|نسبت به/.test(q) && days.length >= 1));
+      (/گرم‌تر|سردتر|بهتر است|مقایسه|نسبت به/.test(q) && days.length >= 1) ||
+      !!(model && model._compare));
     var followUp = FOLLOW_RE.test(q) || focus !== '' ||
       (q.split(' ').length <= 3 && !scored.topic);
     var confidence = 0;
@@ -213,11 +247,17 @@
       if (week && scored.topic) confidence = Math.max(confidence, 0.9);
       if (focus && scored.topic) confidence = Math.max(confidence, 0.9);
       if (compare && days.length) confidence = Math.max(confidence, 0.9);
+      /* اطمینان مدل معنایی کالیبره است؛ حدس ضعیف مدل = سؤال شفاف */
+      if (modelUsed && model)
+        confidence = Math.max(confidence, Math.min(0.95, 0.45 + 0.55 * model.prob));
+      if (model && model.label === 'unknown' && model.prob >= 0.5 && !scored.topic)
+        confidence = Math.min(confidence, 0.3);
     }
     return { q: q, days: days, day: days[0] || null, period: period, rel: rel,
       clock: clock, topic: scored.topic, topicScore: scored.score, act: act,
       focus: focus, week: week, compare: compare, followUp: followUp,
       snow: /برف|snow/.test(q), now: /الآن|همین حالا|now|current/.test(q),
+      model: model ? { label: model.label, prob: model.prob, used: modelUsed } : null,
       confidence: confidence };
   }
 

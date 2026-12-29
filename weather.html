@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=12">
+<link rel="stylesheet" href="assets/style.css?v=13">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -53,12 +53,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=12"></script>
-<script src="assets/ui.js?v=12"></script>
-<script src="assets/settings.js?v=12"></script>
-<script src="assets/assistant.js?v=12"></script>
-<script src="assets/search.js?v=12"></script>
-<script src="assets/panel.js?v=12"></script>
+<script src="assets/engine.js?v=13"></script>
+<script src="assets/ui.js?v=13"></script>
+<script src="assets/settings.js?v=13"></script>
+<script src="assets/assistant.js?v=13"></script>
+<script src="assets/search.js?v=13"></script>
+<script src="assets/panel.js?v=13"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -402,6 +402,14 @@ function asChatHtml(){
   return window.__asChat.length?window.__asChat.map(asRowHtml).join(''):asEmptyHtml();
 }
 function asScroll(box){requestAnimationFrame(()=>{try{box.scrollTo({top:box.scrollHeight,behavior:'smooth'});}catch(_){box.scrollTop=box.scrollHeight;}});}
+let __semPromise=null;
+function loadSemantic(){
+  if(window.WXSEM)return Promise.resolve();
+  if(__semPromise)return __semPromise;
+  const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
+  __semPromise=load('assets/semantic-model.js?v=13').then(()=>load('assets/semantic.js?v=13'));
+  return __semPromise;
+}
 function askAssistant(q){
   const box=document.getElementById('asMsgs');
   if(!box||!q.trim()||asBusy)return;
@@ -416,7 +424,7 @@ function askAssistant(q){
   typing.innerHTML='<div class="as-mini">'+UI.icon('robot')+'</div>'+
     '<div class="as-msg bot as-typing" aria-label="دستیار داره می‌نویسه"><i></i><i></i><i></i></div>';
   box.appendChild(typing);asScroll(box);
-  const rich=WXA.answerRich(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi,history:window.__asChat.slice(0,-1)});
+  loadSemantic().then(()=>{const rich=WXA.answerRich(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi,history:window.__asChat.slice(0,-1)});
   setTimeout(()=>{
     typing.remove();
     const reply={role:'bot',text:rich.text,hours:rich.hours};
@@ -426,7 +434,7 @@ function askAssistant(q){
     asBusy=false;
     const s2=document.getElementById('asSend');if(s2)s2.disabled=false;
     const inp=document.getElementById('asInput');if(inp&&matchMedia('(pointer:fine)').matches)inp.focus();
-  },520+Math.min(rich.text.length*2,520));
+  },520+Math.min(rich.text.length*2,520));});
 }
 document.addEventListener('submit',e=>{
   if(e.target.id==='asForm'){e.preventDefault();const inp=document.getElementById('asInput');const sb=document.getElementById('asSend');if(sb&&inp.value.trim()){sb.classList.remove('fly');void sb.offsetWidth;sb.classList.add('fly');}
@@ -475,6 +483,7 @@ document.addEventListener('keydown',e=>{
     WXA.SUGGESTIONS.slice(0,4).map((q,i)=>'<button type="button" class="as-chip" style="animation-delay:'+(i*70)+'ms">'+esc(q)+'</button>').join('');
   document.getElementById('asMsgs').innerHTML=asChatHtml();
   window.openChat=function(){
+    loadSemantic();
     ov.hidden=false; document.body.classList.add('chat-open');
     requestAnimationFrame(()=>ov.classList.add('show'));
     const box=document.getElementById('asMsgs'); box.scrollTop=box.scrollHeight;

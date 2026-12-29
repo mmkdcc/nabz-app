@@ -3,6 +3,8 @@
  * تکراری، یا مربوط به روز/ساعت اشتباه نباشد. */
 'use strict';
 require('../assets/ui.js');
+require('../assets/semantic-model.js');
+require('../assets/semantic.js');
 const WXA = require('../assets/assistant.js');
 
 let pass = 0, fail = 0; const failures = [];
