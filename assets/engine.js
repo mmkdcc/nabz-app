@@ -46,10 +46,10 @@
     'wind_speed_10m_max','wind_gusts_10m_max'];
 
   /* آستانه حذف داده پرت برای هر متغیر (حداقل انحراف از میانه) */
-  var TRIM = { temperature_2m:4, apparent_temperature:4, dew_point_2m:4,
+  var TRIM = { temperature_2m:3, apparent_temperature:3.5, dew_point_2m:3.5,
     relative_humidity_2m:28, pressure_msl:8, wind_speed_10m:28, wind_gusts_10m:35,
     cloud_cover:65, uv_index:4, precipitation_probability:65, visibility:25000,
-    temperature_2m_max:4, temperature_2m_min:4, uv_index_max:4,
+    temperature_2m_max:3.5, temperature_2m_min:3.5, uv_index_max:4,
     wind_speed_10m_max:28, wind_gusts_10m_max:35, precipitation_probability_max:65 };
 
   function effW(model, leadH) {
@@ -111,11 +111,15 @@
     return best;
   }
 
-  /* میزان اطمینان ۰..۱۰۰ از پراکندگی دما، تعداد مدل و افق پیش‌بینی */
+  /* میزان اطمینان ۰..۹۶: برآورد هم‌نظری مدل‌ها، نه احتمال قطعی.
+     با پراکندگی دما و افق پیش‌بینی به‌صورت نرم کم می‌شود تا عدد نمایشی نباشد. */
   function confidence(std, nModels, leadH) {
-    if (std == null) return null;
-    var c = 100 - std * 16 - Math.max(0, leadH) * 0.22 - Math.max(0, 6 - nModels) * 4;
-    return Math.max(5, Math.min(99, Math.round(c)));
+    if (std == null || !isFinite(std)) return null;
+    var lead = Math.max(0, leadH || 0);
+    var c = 96 - 14 * Math.log1p(Math.max(0, std) * 1.5)
+      - 18 * (1 - Math.exp(-lead / 168))
+      - Math.max(0, 6 - (nModels || 0)) * 3;
+    return Math.max(5, Math.min(96, Math.round(c)));
   }
 
   function modelArrays(section, varName, models) {
@@ -178,7 +182,7 @@
         var v = s.arr[i];
         if (v == null) return;
         var w = effW(s.model, lead);
-        wSum += w; if (v > 0.1) wRain += w;
+        wSum += w; if (v >= 0.2) wRain += w;
       });
       var frac = wSum ? (wRain / wSum) * 100 : null;
       var reported = merged.precipitation_probability[i];
@@ -211,6 +215,51 @@
     return out;
   }
 
+  /* سازگاری روزانه با ساعتی: کارت روزانه و جواب دستیار از یک داده بیایند.
+     اگر پوشش ساعتی یک روز کامل است، بیشینه/کمینه/بارش/احتمال/تندباد/UV و
+     کد وضعیت از همان ساعتی ادغام‌شده استخراج می‌شود. */
+  function reconcileDaily(hourly, daily) {
+    if (!hourly || !daily || !Array.isArray(daily.time)) return daily;
+    daily.time.forEach(function (date, di) {
+      var idx = [];
+      hourly.time.forEach(function (t, i) { if (t.slice(0, 10) === date) idx.push(i); });
+      if (idx.length < 18) return;
+      function vals(v) {
+        return idx.map(function (i) { return hourly[v] ? hourly[v][i] : null; })
+          .filter(function (x) { return x != null && isFinite(x); });
+      }
+      var temps = vals('temperature_2m'), pops = vals('precipitation_probability');
+      var precs = vals('precipitation'), gusts = vals('wind_gusts_10m');
+      var winds = vals('wind_speed_10m'), uvs = vals('uv_index');
+      if (temps.length) {
+        daily.temperature_2m_max[di] = Math.max.apply(null, temps);
+        daily.temperature_2m_min[di] = Math.min.apply(null, temps);
+      }
+      if (pops.length) daily.precipitation_probability_max[di] = Math.max.apply(null, pops);
+      if (precs.length) daily.precipitation_sum[di] =
+        precs.reduce(function (a, b) { return a + b; }, 0);
+      if (gusts.length) daily.wind_gusts_10m_max[di] = Math.max.apply(null, gusts);
+      if (winds.length) daily.wind_speed_10m_max[di] = Math.max.apply(null, winds);
+      if (uvs.length) daily.uv_index_max[di] = Math.max.apply(null, uvs);
+      var codes = idx.map(function (i) { return hourly.weather_code[i]; })
+        .filter(function (c) { return c != null; });
+      if (codes.length) {
+        var precipTotal = daily.precipitation_sum[di] || 0;
+        if (precipTotal >= 0.5) {
+          var wet = codes.filter(function (c) { return SEVERITY[c] >= 6; });
+          if (wet.length) daily.weather_code[di] =
+            wet.sort(function (a, b) { return SEVERITY[b] - SEVERITY[a]; })[0];
+        } else {
+          var freq = {};
+          codes.forEach(function (c) { freq[c] = (freq[c] || 0) + 1; });
+          daily.weather_code[di] = +Object.keys(freq)
+            .sort(function (a, b) { return freq[b] - freq[a]; })[0];
+        }
+      }
+    });
+    return daily;
+  }
+
   function countModels(raw) {
     var h = raw.hourly || {};
     return MODELS.filter(function (m) {
@@ -229,7 +278,7 @@
     function leadOfDaily(i) { return i * 24 + 12; }
     var hourly = mergeSection(raw.hourly, HOURLY, models, leadOfHourly);
     if (hourly) blendPrecipProb(raw, hourly, models, leadOfHourly);
-    var daily = mergeSection(raw.daily, DAILY, models, leadOfDaily);
+    var daily = reconcileDaily(hourly, mergeSection(raw.daily, DAILY, models, leadOfDaily));
     return {
       current: mergeCurrent(raw, models),
       hourly: hourly,
@@ -304,7 +353,7 @@
   var api = {
     MODELS: MODELS, CORE: CORE, HOURLY: HOURLY, CURRENT: CURRENT, DAILY: DAILY,
     effW: effW, wStats: wStats, circularMean: circularMean, voteCode: voteCode,
-    confidence: confidence, merge: merge, forecastUrl: forecastUrl,
+    confidence: confidence, merge: merge, reconcileDaily: reconcileDaily, forecastUrl: forecastUrl,
     fetchForecast: fetchForecast, fetchNowcast: fetchNowcast, fetchAqi: fetchAqi
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

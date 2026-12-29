@@ -147,5 +147,50 @@ check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('ب�
     /بارش|باران/.test(WXA.answer('جمعه بارون کی میاد و چی بپوشم؟',fri,'قائمشهر')));
 }
 
+
+/* سناریوی اسکرین‌شات دوم: تأیید، زمان نسبی و اصلاح کاربر */
+{
+  const time=[],temp=[],pop=[],code=[],gust=[],prec=[],feels=[],hum=[],wind=[];
+  const days=['2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04'];
+  days.forEach((ds,day)=>{ for(let hr=0;hr<24;hr++){
+    time.push(`${ds}T${String(hr).padStart(2,'0')}:00`);
+    const t = day===0 ? 7 : day===1 && hr<3 ? 5 : 10+hr*0.2;
+    temp.push(t); feels.push(t-1); hum.push(80); wind.push(12); gust.push(20);
+    const thuNight = (day===2 && hr>=21) || (day===3 && hr<=2);
+    pop.push(thuNight?85:10); code.push(thuNight?63:2); prec.push(thuNight?1:0);
+  }});
+  const d2={ current:{time:'2026-12-29T22:58',temperature_2m:7,apparent_temperature:6,
+      relative_humidity_2m:93,weather_code:0,wind_speed_10m:3,wind_gusts_10m:8},
+    hourly:{time,temperature_2m:temp,apparent_temperature:feels,precipitation_probability:pop,
+      precipitation:prec,weather_code:code,wind_gusts_10m:gust,wind_speed_10m:wind,
+      relative_humidity_2m:hum,uv_index:temp.map(()=>1)},
+    daily:{time:days,weather_code:[0,1,63,61,1,2,3],
+      temperature_2m_max:[16,14,13,9,14,13,12],temperature_2m_min:[5,5,7,7,6,5,4],
+      precipitation_probability_max:[20,10,85,99,10,15,30],precipitation_sum:[0,0,4,5,0,0,1],
+      wind_gusts_10m_max:Array(7).fill(30),uv_index_max:Array(7).fill(2),
+      sunrise:Array(7).fill('2026-12-29T07:05'),sunset:Array(7).fill('2026-12-29T17:10'),
+      _tempSpread:Array(7).fill(1),_nModels:Array(7).fill(10)}, nModels:10 };
+  const hist=[];
+  const ask=q=>{ const t=WXA.answer(q,d2,'قائمشهر',{history:hist.slice()});
+    hist.push({role:'me',text:q},{role:'bot',text:t}); return t; };
+  let t=ask('از پنجشنبه شب منظورت؟');
+  check('تأیید: پنجشنبه شب', /آره/.test(t)&&/پنجشنبه شب/.test(t)&&/۸۵٪/.test(t), t);
+  t=ask('۲ ساعت دیگه وضعیت چیه');
+  check('زمان نسبی: ۲ ساعت دیگر نقطه‌ای', /۲ ساعت دیگر/.test(t)&&/۰۰:۵۸/.test(t)&&/۵ درجه/.test(t), t);
+  const prev=t;
+  t=ask('۲ ساعت دیگه رو میگم برای امروز');
+  check('اصلاح کاربر: همان ۲ ساعت، بدون تکرار عین جواب',
+    /اصلاحش می‌کنم/.test(t)&&/۰۰:۵۸/.test(t)&&t!==prev, t);
+  check('نیم‌ساعت دیگر', /نیم‌ساعت دیگر/.test(WXA.answer('نیم ساعت دیگه هوا چطوره؟',d2,'قائمشهر')));
+  check('یک ساعت بعد', /۱ ساعت دیگر/.test(WXA.answer('یه ساعت دیگه بارون میاد؟',d2,'قائمشهر')));
+  check('۴۵ دقیقه بعد', /۴۵ دقیقه دیگر/.test(WXA.answer('۴۵ دقیقه بعد وضعیت چیه؟',d2,'قائمشهر')));
+  check('ساعت مشخص امشب', /۲۳:۰۰/.test(WXA.answer('امشب ساعت ۱۱ هوا چطوره؟',d2,'قائمشهر')));
+  check('فردا صبح', /فردا صبح/.test(WXA.answer('فردا صبح هوا چطوره؟',d2,'قائمشهر')));
+  check('نه، برای امروز میگم', /اصلاحش می‌کنم/.test(
+    WXA.answer('نه، برای امروز میگم',d2,'قائمشهر',{history:[{role:'me',text:'فردا هوا چطوره؟'}]})));
+  check('اشتباه گفتی', /اصلاحش می‌کنم/.test(
+    WXA.answer('اشتباه گفتی، پنجشنبه شب رو میگم',d2,'قائمشهر')));
+}
+
 console.log(`\n${pass} پاس، ${fail} رد`);
 process.exit(fail ? 1 : 0);
