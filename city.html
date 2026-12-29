@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>جستجوی شهر | آب و هوا</title>
-<meta name="theme-color" content="#0a0e1a">
-<meta name="description" content="پیش‌بینی ۷ روزه آب و هوا با میانگین چهار مدل جهانی — قائمشهر و همه شهرهای ایران و جهان">
+<meta name="theme-color" content="#0a0d12">
+<meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — همه شهرهای ایران و جهان">
 <meta property="og:type" content="website">
-<meta property="og:title" content="آب و هوا | پیش‌بینی ۷ روزه">
-<meta property="og:description" content="پیش‌بینی دقیق آب و هوا با میانگین چهار مدل جهانی ECMWF، GFS، ICON و Météo-France">
+<meta property="og:title" content="آب و هوا | پیش‌بینی دقیق">
+<meta property="og:description" content="ترکیب وزن‌دار ۱۰ مدل جهانی با بازه عدم‌قطعیت و میزان اطمینان">
 <meta property="og:image" content="icon-512.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="icon-192.png">
@@ -16,79 +16,33 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<style>
-@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
-@keyframes spin{to{transform:rotate(360deg)}}
-*{margin:0;padding:0;box-sizing:border-box}
-body{
-  font-family:'Vazirmatn',-apple-system,BlinkMacSystemFont,sans-serif;
-  background:#0a0e1a;color:#f1f5f9;
-  min-height:100vh;padding:20px 16px 40px;
-}
-.top{max-width:480px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between}
-.back{color:#818cf8;text-decoration:none;font-size:.85rem;font-weight:600}
-.h-title{font-size:1.2rem;font-weight:800;background:linear-gradient(135deg,#f1f5f9,#94a3b8);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.search-wrap{position:relative;max-width:480px;margin:0 auto 6px}
-#q{
-  width:100%;padding:14px 44px 14px 14px;border-radius:14px;border:1px solid rgba(99,102,241,.25);
-  background:#111827;color:#f1f5f9;font-size:.95rem;font-family:inherit;outline:none;transition:border .2s, box-shadow .2s;
-}
-#q:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(99,102,241,.15)}
-#q::placeholder{color:#475569}
-.s-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1rem;pointer-events:none}
-.clear{position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#475569;font-size:1rem;cursor:pointer;display:none}
-.hint{max-width:480px;margin:0 auto 16px;font-size:.7rem;color:#475569;text-align:center;line-height:1.7}
-.results{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
-.city{
-  display:flex;align-items:center;gap:12px;background:#111827;border:1px solid rgba(255,255,255,.06);
-  border-radius:14px;padding:13px 14px;text-decoration:none;color:#f1f5f9;transition:all .2s ease;
-  animation:fadeUp .35s ease both;
-}
-.city:hover{border-color:rgba(251,191,36,.35);transform:translateY(-2px)}
-.c-icon{font-size:1.4rem;flex-shrink:0}
-.c-info{flex:1;min-width:0}
-.c-name{font-weight:700;font-size:.9rem}
-.c-sub{font-size:.68rem;color:#64748b;margin-top:2px}
-.go{font-size:.7rem;color:#818cf8;background:rgba(99,102,241,.12);padding:4px 10px;border-radius:8px;flex-shrink:0;font-weight:600}
-.empty{text-align:center;color:#475569;font-size:.8rem;padding:30px 10px;line-height:1.8}
-.spin{display:inline-block;width:18px;height:18px;border:2px solid #334155;border-top-color:#818cf8;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-4px}
-.quick{max-width:480px;margin:22px auto 0}
-.q-title{font-size:.72rem;color:#475569;margin-bottom:10px;font-weight:600}
-.q-chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{
-  background:#111827;border:1px solid rgba(255,255,255,.07);color:#94a3b8;font-size:.72rem;
-  padding:6px 13px;border-radius:20px;text-decoration:none;transition:all .2s;
-}
-.chip:hover{color:#fbbf24;border-color:rgba(251,191,36,.3)}
-.footer{max-width:480px;margin:34px auto 0;text-align:center;color:#64748b;font-size:.65rem}
-.city:focus-visible,.chip:focus-visible,.back:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-
-<div class="top">
-  <span class="h-title">🔎 جستجوی شهر</span>
-  <a class="back" href="index.html">🏠 صفحه اصلی</a>
-</div>
-
-<div class="search-wrap">
-  <span class="s-icon">🏙️</span>
-  <input id="q" type="search" placeholder="نام شهر رو بنویس… مثلاً ساری، تهران، شیراز" autocomplete="off" aria-label="جستجوی شهر" enterkeyhint="search">
-  <button class="clear" id="clear" aria-label="پاک کردن">✕</button>
-</div>
-<div class="hint">حداقل ۲ حرف بنویس — همه شهرهای ایران و جهان پشتیبانی میشن</div>
-
-<div class="results" id="res" aria-live="polite"></div>
-
-<div class="quick" id="quickBox">
-  <div class="q-title">⚡ شهرهای پرطرفدار</div>
-  <div class="q-chips" id="chips"></div>
-</div>
-
-<div class="footer">داده‌ها از Open-Meteo</div>
-
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html"><span data-ic="cloudSun"></span>آب و هوا</a>
+  <div class="spacer"></div>
+  <a class="icon-btn" href="index.html"><span data-ic="home"></span><span class="lbl">صفحه اصلی</span></a>
+</div></header>
+<main class="wrap">
+  <div class="home-hero" style="padding-top:44px">
+    <h1 style="font-size:1.6rem">جستجوی شهر</h1>
+    <p>همه شهرهای ایران و جهان؛ جستجوی محلی فوری و آفلاین</p>
+  </div>
+  <div class="search-box">
+    <span class="s-ic" data-ic="search"></span>
+    <input id="q" type="search" placeholder="نام شهر را بنویس… مثلاً ساری، تهران، شیراز" autocomplete="off" aria-label="جستجوی شهر" enterkeyhint="search">
+    <button class="clear" id="clear" aria-label="پاک کردن">✕</button>
+  </div>
+  <div class="results" id="res" aria-live="polite"></div>
+  <div class="quick" id="quickBox">
+    <h2>شهرهای پرطرفدار</h2>
+    <div class="q-chips" id="chips"></div>
+  </div>
+  <div class="footer">داده خام از Open-Meteo</div>
+</main>
+<script src="assets/ui.js"></script>
 <script>
 /* دیتابیس محلی شهرهای ایران — جستجوی آفلاین فوری */
 const IRAN_CITIES=[
@@ -287,15 +241,16 @@ const POPULAR=[
 ];
 let timer=null,lastQ="",ctrl=null;
 
+document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.style.display='inline-flex';if(!el.classList.contains('s-ic')){el.style.width='18px';el.style.height='18px';}});
 const resEl=document.getElementById('res');
 const qEl=document.getElementById('q');
 const clearBtn=document.getElementById('clear');
 
 // chips
 document.getElementById('chips').innerHTML=POPULAR.map(c=>
- `<a class="chip" href="#" data-n="${c.n}" data-lat="${c.lat}" data-lon="${c.lon}">${c.n}</a>`).join('');
+ `<a class="q-chip" href="#" data-n="${c.n}" data-lat="${c.lat}" data-lon="${c.lon}">${c.n}</a>`).join('');
 document.getElementById('chips').addEventListener('click',e=>{
- const a=e.target.closest('.chip'); if(!a)return;
+ const a=e.target.closest('.q-chip'); if(!a)return;
  e.preventDefault(); goCity(a.dataset.n,+a.dataset.lat,+a.dataset.lon);
 });
 
@@ -331,7 +286,7 @@ async function apiSearch(q){
 async function search(q){
   if(ctrl)ctrl.abort();
   ctrl=new AbortController();
-  resEl.innerHTML='<div class="empty"><span class="spin"></span><br>در حال جستجو…</div>';
+  resEl.innerHTML='<div class="empty">در حال جستجو…</div>';
   // ۱) نتیجه محلی فوری
   const local=localSearch(q);
   if(local.length){
@@ -347,24 +302,23 @@ async function search(q){
       ...api.filter(a=>!seen.has(normalizeFa(a.name)))];
     renderResults(merged,q,false);
   }else if(!local.length){
-    resEl.innerHTML=`<div class="empty">😕 شهری با نام «${esc(q)}» پیدا نشد<br>املای دیگه‌ای رو امتحان کن</div>`;
+    resEl.innerHTML=`<div class="empty">شهری با نام «${esc(q)}» پیدا نشد<br>املای دیگه‌ای رو امتحان کن</div>`;
   }
 }
 function renderResults(list,q,instant){
   if(!list.length){
-    resEl.innerHTML=`<div class="empty">😕 شهری با نام «${esc(q)}» پیدا نشد<br>املای دیگه‌ای رو امتحان کن</div>`;
+    resEl.innerHTML=`<div class="empty">شهری با نام «${esc(q)}» پیدا نشد<br>املای دیگه‌ای رو امتحان کن</div>`;
     return;
   }
   resEl.innerHTML=list.map((c,i)=>{
-    return `<a class="city" style="animation-delay:${i*40}ms" href="#" data-lat="${c.lat}" data-lon="${c.lon}" data-n="${esc(c.name)}">
-      <span class="c-icon">${c.ir?'🇮🇷':'🌍'}</span>
-      <span class="c-info"><span class="c-name">${esc(c.name)}</span><span class="c-sub" style="display:block">${esc(c.sub)}</span></span>
-      <span class="go">مشاهده ›</span></a>`;
+    return `<a class="city-row" style="animation-delay:${i*40}ms" href="#" data-lat="${c.lat}" data-lon="${c.lon}" data-n="${esc(c.name)}">
+      <span><span class="c-name">${esc(c.name)}</span><span class="c-sub" style="display:block">${esc(c.sub)}</span></span>
+      <span class="c-go">مشاهده ‹</span></a>`;
   }).join('');
 }
 
 resEl.addEventListener('click',e=>{
- const a=e.target.closest('.city'); if(!a)return;
+ const a=e.target.closest('.city-row'); if(!a)return;
  e.preventDefault(); goCity(a.dataset.n,+a.dataset.lat,+a.dataset.lon);
 });
 
