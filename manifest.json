@@ -1,32 +1,77 @@
 {
-  "name": "آب و هوا",
-  "short_name": "آب و هوا",
-  "description": "پیش‌بینی آب و هوا — قائمشهر و همه شهرهای ایران و جهان",
-  "start_url": "index.html",
-  "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#eef3f8",
-  "theme_color": "#eef3f8",
-  "icons": [
+ "name": "آب‌وهوا — پیش‌بینی دقیق",
+ "short_name": "آب‌وهوا",
+ "description": "پیش‌بینی دقیق با ترکیب وزن‌دار ۱۰ مدل جهانی، دستیار محلی و اعلان‌های شخصی",
+ "start_url": "index.html",
+ "scope": ".",
+ "id": "./index.html",
+ "display": "standalone",
+ "display_override": [
+  "standalone",
+  "minimal-ui"
+ ],
+ "orientation": "portrait",
+ "lang": "fa",
+ "dir": "rtl",
+ "background_color": "#eef3f8",
+ "theme_color": "#2f7fd0",
+ "categories": [
+  "weather",
+  "utilities"
+ ],
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "شهر پین‌شده",
+   "short_name": "شهر من",
+   "url": "weather.html",
+   "icons": [
     {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+     "src": "icon-192.png",
+     "sizes": "192x192"
     }
-  ],
-  "scope": ".",
-  "lang": "fa",
-  "dir": "rtl",
-  "id": "./index.html",
-  "categories": [
-    "weather",
-    "utilities"
-  ]
+   ]
+  },
+  {
+   "name": "جستجوی شهر",
+   "short_name": "جستجو",
+   "url": "index.html",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "ویجت",
+   "short_name": "ویجت",
+   "url": "widget.html",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ]
 }

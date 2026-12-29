@@ -43,6 +43,32 @@
     if (!data || !data.hourly || !data.current)
       return 'هنوز داده پیش‌بینی آماده نیست؛ چند لحظه دیگر دوباره بپرس.';
     var q = norm(question);
+    /* حافظه مکالمه: موضوع و روز سؤال قبلی برای پیگیری‌های کوتاه */
+    var hist = (opts.history || []).filter(function (m) { return m && m.role === 'me'; });
+    var prevQ = hist.length ? norm(hist[hist.length - 1].text) : '';
+    function topicOf(t) {
+      if (/باران|بارش|برف|چتر|rain|snow/.test(t)) return 'rain';
+      if (/بپوشم|لباس|wear/.test(t)) return 'clothes';
+      if (/باد|طوفان|wind/.test(t)) return 'wind';
+      if (/بیرون|پیاده|ورزش|دویدن|پیک/.test(t)) return 'outside';
+      if (/سفر|رانندگی|جاده/.test(t)) return 'trip';
+      if (/کشاورزی|باغ|آبیاری|محصول|سمپاشی/.test(t)) return 'farm';
+      if (/ماهیگیری|ماهی/.test(t)) return 'fish';
+      if (/عکاسی|عکس/.test(t)) return 'photo';
+      if (/شنا|استخر|دریا|ساحل/.test(t)) return 'swim';
+      if (/کمپ|چادر|طبیعت/.test(t)) return 'camp';
+      return '';
+    }
+    var prevTopic = topicOf(prevQ);
+    var followUp = /^(پس|خب|و|چرا|چطور|کی|کجا|چقدر|چند)/.test(q) ||
+      /چی شد|پس چی|همون|همان|اون|آن روز|ببرم|بپوشم چی|نظرت/.test(q) || q.split(' ').length <= 3;
+    if (prevTopic && followUp && !topicOf(q)) {
+      var topicWords = { rain: 'باران', clothes: 'لباس', wind: 'باد', outside: 'بیرون رفتن',
+        trip: 'رانندگی', farm: 'کشاورزی', fish: 'ماهیگیری', photo: 'عکاسی', swim: 'شنا', camp: 'کمپ' };
+      if (/چتر|ببرم/.test(q)) q = 'باران چتر ' + q;
+      else q = topicWords[prevTopic] + ' ' + q;
+      if (!/فردا|پس|امروز|امشب/.test(q) && /فردا/.test(prevQ)) q += ' فردا';
+    }
     var h = data.hourly, d = data.daily, cur = data.current;
     var start = Math.max(0, h.time.findIndex(function (t) {
       return t.slice(0, 13) >= (cur.time || '').slice(0, 13);
@@ -264,6 +290,40 @@
           ' باشد؛ بارش یا باد شدید پیش‌بینی می‌شود.'
         : 'شرایط جاده در ۲۴ ساعت آینده آرام به نظر می‌رسد؛ بارش یا باد خطرناکی پیش‌بینی نمی‌شود.';
     }
+    /* --- کشاورزی و باغ --- */
+    if (/کشاورزی|باغ|آبیاری|محصول|سمپاشی|کود|گلخانه/.test(q) && d) {
+      var rainSoon = idxs(48).reduce(function (s2, i) { return s2 + (h.precipitation[i] || 0); }, 0);
+      var frost = Math.min.apply(null, d.temperature_2m_min.slice(0, 3));
+      return 'در ۴۸ ساعت آینده مجموع بارش حدود ' + fmt(rainSoon, 1) + ' میلی‌متر و سردترین کمینه ' +
+        fmt(frost) + ' درجه است؛ ' + (rainSoon >= 5 ? 'آبیاری را عقب بینداز و سم‌پاشی را به بعد از بارش موکول کن.' :
+        frost <= 2 ? 'مراقب سرمازدگی محصول باش و پوشش محافظ آماده کن.' :
+        'شرایط برای آبیاری صبح زود و کار باغ مناسب است.') +
+        ' اگر خواستی، ساعت دقیق بارش را هم می‌گویم.';
+    }
+    /* --- ماهیگیری / شنا / کمپ / عکاسی --- */
+    if (/ماهیگیری|ماهی|شنا|استخر|دریا|ساحل|کمپ|چادر|عکاسی|عکس/.test(q)) {
+      var calm = idxs(24).filter(function (i) {
+        var hr = +h.time[i].slice(11, 13);
+        return hr >= 5 && hr <= 20 && (h.precipitation_probability[i] || 0) < 30 &&
+          (h.wind_gusts_10m[i] || 0) < 35;
+      });
+      var act = /ماهی/.test(q) ? 'ماهیگیری' : /شنا|استخر|دریا|ساحل/.test(q) ? 'شنا و ساحل' :
+        /کمپ|چادر/.test(q) ? 'کمپ' : 'عکاسی';
+      if (!calm.length) return 'برای ' + act + ' در ۲۴ ساعت آینده بازه آرامی نیست؛ بارش یا باد مزاحم است. ' +
+        'اگر برنامه‌ات قطعی است، ساعت دقیق بارش را ازم بپرس.';
+      return 'بهترین بازه برای ' + act + ' ' + hourRange(calm) + ' است؛ دما ' +
+        fmt(h.temperature_2m[calm[0]]) + ' تا ' + fmt(h.temperature_2m[calm[calm.length - 1]]) +
+        ' درجه، باد ملایم و احتمال بارش پایین.' +
+        (/عکس/.test(q) && d ? ' نور طلایی حوالی طلوع ' + pn((d.sunrise[0] || '').slice(11, 16)) +
+          ' و غروب ' + pn((d.sunset[0] || '').slice(11, 16)) + ' است.' : '');
+    }
+    /* --- مه و دید --- */
+    if (/مه|دید|visibility|fog/.test(q)) {
+      var vis = h.visibility ? h.visibility[start] : null;
+      return vis != null ? 'دید افقی الآن حدود ' + fmt(vis / 1000, 1) + ' کیلومتر است' +
+        (vis < 1000 ? '؛ مه غلیظ است، در رانندگی خیلی احتیاط کن.' : '.') :
+        'داده دید افقی در این لحظه در دسترس نیست.';
+    }
     /* --- روز مشخص / عمومی --- */
     if (d && d.time[off] != null && (/فردا|پس|امروز|هوا چطور|وضعیت|tomorrow|today|weather/.test(q) || off > 0)) {
       var conf = global.WX ? global.WX.confidence(d._tempSpread[off], d._nModels[off] || data.nModels, off * 24 + 12) : null;
@@ -285,6 +345,17 @@
   /* جواب غنی: متن + کارت ساعتی کوچک برای سؤال‌های زمانی/بارشی */
   function answerRich(question, data, cityName, opts) {
     var text = answer(question, data, cityName, opts);
+    try {
+      var cur = data && data.current, d = data && data.daily;
+      var histN = ((opts && opts.history) || []).length;
+      if (cur && d && histN % 2 === 0 && !/ممنون|مرسی/.test(norm(question))) {
+        var pop = d.precipitation_probability_max[0] || 0;
+        if (pop >= 50) text += ' راستی، امروز احتمال بارش بالاست؛ چتر را دم دست بگذار.';
+        else if ((d.uv_index_max[0] || 0) >= 7) text += ' راستی، UV امروز بالاست؛ ضدآفتاب یادت نرود.';
+        else if (d.temperature_2m_min[0] <= 2) text += ' راستی، امشب سرد می‌شود؛ لباس گرم آماده کن.';
+        else text += ' اگر برنامه خاصی داری بگو تا دقیق‌تر راهنمایی کنم.';
+      }
+    } catch (e) {}
     var hours = null;
     try {
       var q = norm(question);
