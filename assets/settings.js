@@ -6,7 +6,8 @@
     theme: 'auto',            // auto | light | dark
     tempUnit: 'c',            // c | f
     windUnit: 'kmh',          // kmh | ms | mph
-    defaultCity: null,        // {n,lat,lon}
+    defaultCity: null,        // {n,lat,lon} — شهر اصلی (اولین پین)
+    pinnedCities: [],         // [{n,lat,lon}] حداکثر ۶ شهر پین‌شده
     notify: {
       enabled: false,
       rain: true, snow: true, storm: true, wind: true,
