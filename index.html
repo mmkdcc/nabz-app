@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#eef3f8">
-<meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — قائمشهر و همه شهرهای ایران و جهان">
+<meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — همه شهرهای ایران و جهان">
 <meta property="og:type" content="website">
 <meta property="og:title" content="آب و هوا | پیش‌بینی دقیق">
 <meta property="og:description" content="ترکیب وزن‌دار ۱۰ مدل جهانی با بازه عدم‌قطعیت و میزان اطمینان">
@@ -18,13 +18,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=5">
+<link rel="stylesheet" href="assets/style.css?v=6">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
   <a class="brand" href="index.html"><span data-ic="cloudSun"></span>آب و هوا</a>
   <div class="spacer"></div>
-  <a class="icon-btn" href="city.html"><span data-ic="search"></span><span class="lbl">جستجوی شهر</span></a>
+
 </div></header>
 
 <main class="wrap">
@@ -33,27 +33,16 @@
     <p>ترکیب وزن‌دار ۱۰ مدل جهانی؛ با بازه عدم‌قطعیت و میزان اطمینان هر پیش‌بینی</p>
   </div>
 
-  <a class="live-card" href="weather.html" id="liveCard" aria-label="پیش‌بینی کامل قائمشهر">
-    <div class="live-top">
-      <span class="live-city">قائمشهر، مازندران</span>
-      <span class="live-badge" id="liveBadge">در حال دریافت…</span>
+  <div class="home-search">
+    <div class="search-box">
+      <span class="s-ic" data-ic="search"></span>
+      <input id="q" type="search" placeholder="جستجوی شهر… مثلاً ساری، تهران، شیراز" autocomplete="off" aria-label="جستجوی شهر" enterkeyhint="search">
+      <button class="clear" id="clear" aria-label="پاک کردن">✕</button>
     </div>
-    <div class="live-main">
-      <div class="live-icon" id="liveIcon"></div>
-      <div>
-        <div class="live-temp num" id="liveTemp">—<sup>°</sup></div>
-        <div class="live-cond" id="liveCond">پیش‌بینی ۷ روزه با جزئیات ساعتی</div>
-      </div>
-    </div>
-    <div class="live-meta" id="liveMeta">
-      <span>برای مشاهده پیش‌بینی کامل لمس کن</span>
-    </div>
-  </a>
-
-  <div class="home-actions">
-    <a class="btn-ghost" href="weather.html">پیش‌بینی قائمشهر</a>
-    <a class="btn-ghost" href="city.html">جستجوی شهر دیگر</a>
+    <div class="results" id="res" aria-live="polite"></div>
   </div>
+
+  <div id="pinnedArea"></div>
 
   <p class="method">
     ECMWF، مدل هوش مصنوعی ECMWF، UKMO، ICON، GFS، Météo-France، GEM، JMA، ACCESS و GRAPES
@@ -63,21 +52,63 @@
   <div class="footer">داده خام از <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> • قابل نصب و آفلاین</div>
 </main>
 
-<script src="assets/engine.js?v=5"></script>
-<script src="assets/ui.js?v=5"></script>
-<script src="assets/settings.js?v=5"></script>
-<script src="assets/panel.js?v=5"></script>
+<script src="assets/engine.js?v=6"></script>
+<script src="assets/ui.js?v=6"></script>
+<script src="assets/settings.js?v=6"></script>
+<script src="assets/search.js?v=6"></script>
+<script src="assets/panel.js?v=6"></script>
 <script>
 'use strict';
-document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
-document.getElementById('liveIcon').innerHTML=UI.icon('cloudSun');
-const {pn,fmt}=UI;
-(async function(){
-  const badge=document.getElementById('liveBadge');
+document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.style.display='inline-flex';if(!el.classList.contains('s-ic')){el.style.width='18px';el.style.height='18px';}});
+const {pn,fmt,esc}=UI;
+const area=document.getElementById('pinnedArea');
+let loadToken=0;
+
+function cityUrl(c){return 'weather.html?name='+encodeURIComponent(c.n)+'&lat='+c.lat+'&lon='+c.lon;}
+
+async function renderPinned(){
+  const pins=WXSearch.pins();
+  const token=++loadToken;
+  if(!pins.length){
+    area.innerHTML='<div class="home-empty"><div class="e-ic">📌</div>'+
+      '<h2>شهرت را پین کن</h2>'+
+      '<p>از جستجوی بالا شهرت را پیدا کن و با دکمه 📍 پینش کن؛<br>از این به بعد پیش‌بینی همان شهر همین‌جا نشان داده می‌شود.</p>'+
+      '<div class="pinned-chips" id="popChips"></div></div>';
+    document.getElementById('popChips').innerHTML=WXSearch.POPULAR.map(c=>
+      '<span class="pinned-chip" data-n="'+esc(c.n)+'" data-lat="'+c.lat+'" data-lon="'+c.lon+'">'+esc(c.n)+
+      '<button type="button" class="x" data-pop-pin aria-label="پین کردن '+esc(c.n)+'">📍</button></span>').join('');
+    return;
+  }
+  const c=pins[0];
+  area.innerHTML=
+    (pins.length>1?'<div class="pinned-chips" id="pinChips">'+pins.map((p,i)=>
+      '<button type="button" class="pinned-chip'+(i===0?' active':'')+'" data-idx="'+i+'">📌 '+esc(p.n.split('،')[0])+
+      '<span class="x" data-unpin="'+i+'" aria-label="حذف پین">✕</span></button>').join('')+'</div>':'')+
+    '<div class="live-wrap"><button type="button" class="pin-btn on live-unpin" id="unpinMain" '+
+    'aria-label="حذف پین '+esc(c.n)+'" title="حذف پین">📌</button>'+
+    '<a class="live-card" href="'+cityUrl(c)+'" aria-label="پیش‌بینی کامل '+esc(c.n)+'">'+
+    '<div class="live-top"><span class="live-city">'+esc(c.n)+'</span>'+
+    '<span class="live-badge" id="liveBadge">در حال دریافت…</span></div>'+
+    '<div class="live-main"><div class="live-icon" id="liveIcon"></div><div>'+
+    '<div class="live-temp num" id="liveTemp">—<sup>°</sup></div>'+
+    '<div class="live-cond" id="liveCond">پیش‌بینی ۷ روزه با جزئیات ساعتی</div></div></div>'+
+    '<div class="live-meta" id="liveMeta"><span>برای مشاهده پیش‌بینی کامل لمس کن</span></div></a></div>';
+  document.getElementById('liveIcon').innerHTML=UI.icon('cloudSun');
+  document.getElementById('unpinMain').addEventListener('click',()=>{
+    WXSearch.togglePin(c); renderPinned(); searchCtl.refreshPins();
+  });
+  const chips=document.getElementById('pinChips');
+  if(chips) chips.addEventListener('click',e=>{
+    const un=e.target.closest('[data-unpin]');
+    const chip=e.target.closest('.pinned-chip'); if(!chip) return;
+    const city=WXSearch.pins()[+chip.dataset.idx]; if(!city) return;
+    if(un){ WXSearch.togglePin(city); }
+    else if(+chip.dataset.idx!==0){ WXSearch.setPrimary(city); }
+    renderPinned(); searchCtl.refreshPins();
+  });
   try{
-    const DC=WXS.store.get().defaultCity||{n:'قائمشهر، مازندران',lat:36.4631,lon:52.8604};
-    document.querySelector('.live-city').textContent=DC.n;
-    const raw=await WX.fetchForecast(DC.lat,DC.lon);
+    const raw=await WX.fetchForecast(c.lat,c.lon);
+    if(token!==loadToken) return;
     const d=WX.merge(raw),cur=d.current;
     document.getElementById('liveIcon').innerHTML=UI.icon(UI.condIcon(cur.weather_code,cur.is_day));
     document.getElementById('liveTemp').innerHTML=fmt(WXS.temp(cur.temperature_2m))+'<sup>°</sup>';
@@ -89,12 +120,25 @@ const {pn,fmt}=UI;
       '<span>رطوبت <b>'+fmt(cur.relative_humidity_2m)+'٪</b></span>'+
       '<span>باد <b>'+fmt(cur.wind_speed_10m)+' km/h</b></span>'+
       (conf!=null?'<span>اطمینان <b>'+pn(conf)+'٪</b></span>':'');
-    badge.textContent='زنده • '+pn(d.nModels)+' مدل';
+    document.getElementById('liveBadge').textContent='زنده • '+pn(d.nModels)+' مدل';
   }catch(e){
-    badge.textContent='آفلاین';
-    document.getElementById('liveCond').textContent='پیش‌بینی ۷ روزه با جزئیات ساعتی';
+    if(token!==loadToken) return;
+    const b=document.getElementById('liveBadge'); if(b) b.textContent='آفلاین';
   }
-})();
+}
+area.addEventListener('click',e=>{
+  const b=e.target.closest('[data-pop-pin]'); if(!b) return;
+  const chip=b.closest('.pinned-chip');
+  WXSearch.togglePin({n:chip.dataset.n,lat:+chip.dataset.lat,lon:+chip.dataset.lon});
+  renderPinned(); searchCtl.refreshPins();
+});
+const searchCtl=WXSearch.attach({
+  input:document.getElementById('q'),
+  results:document.getElementById('res'),
+  clear:document.getElementById('clear'),
+  onPinChange:renderPinned
+});
+renderPinned();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

@@ -34,7 +34,7 @@
       row('واحد دما', seg('tempUnit', [['c', 'سانتی‌گراد'], ['f', 'فارنهایت']], s.tempUnit)) +
       row('واحد باد', seg('windUnit', [['kmh', 'km/h'], ['ms', 'm/s'], ['mph', 'mph']], s.windUnit)) +
       row('شهر پیش‌فرض', '<button type="button" class="mini-btn" id="setDefaultCity">' +
-        (s.defaultCity ? esc(s.defaultCity.n) : 'قائمشهر') + ' — تغییر</button>',
+        (s.defaultCity ? esc(s.defaultCity.n) : 'شهری پین نشده') + ' — تغییر</button>',
         'شهر فعلی این صفحه به‌عنوان پیش‌فرض ذخیره می‌شود') +
       '<h3>اعلان‌های آب‌وهوا</h3>' +
       row('اعلان‌ها فعال', toggle('notify.enabled', n.enabled),

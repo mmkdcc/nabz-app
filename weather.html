@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>آب و هوا | پیش‌بینی دقیق ۷ روزه</title>
 <meta name="theme-color" content="#eef3f8">
-<meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — قائمشهر و همه شهرهای ایران و جهان">
+<meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — همه شهرهای ایران و جهان">
 <meta property="og:type" content="website">
 <meta property="og:title" content="آب و هوا | پیش‌بینی دقیق ۷ روزه">
 <meta property="og:description" content="ترکیب وزن‌دار ۱۰ مدل جهانی با بازه عدم‌قطعیت و میزان اطمینان">
@@ -17,13 +17,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=5">
+<link rel="stylesheet" href="assets/style.css?v=6">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
   <a class="brand" href="index.html"><span data-ic="cloudSun"></span>آب و هوا</a>
   <div class="spacer"></div>
   <a class="icon-btn" href="city.html"><span data-ic="search"></span><span class="lbl">جستجوی شهر</span></a>
+  <button class="icon-btn" id="pinBtn" type="button" aria-pressed="false"><span id="pinIc">📍</span><span class="lbl" id="pinLbl">پین در صفحه اصلی</span></button>
   <button class="icon-btn" id="shareBtn" type="button"><span class="lbl">اشتراک‌گذاری</span></button>
   <button class="icon-btn" id="refreshBtn" type="button"><span data-ic="refresh"></span><span class="lbl">بروزرسانی</span></button>
 </div></header>
@@ -52,23 +53,35 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=5"></script>
-<script src="assets/ui.js?v=5"></script>
-<script src="assets/settings.js?v=5"></script>
-<script src="assets/assistant.js?v=5"></script>
-<script src="assets/panel.js?v=5"></script>
+<script src="assets/engine.js?v=6"></script>
+<script src="assets/ui.js?v=6"></script>
+<script src="assets/settings.js?v=6"></script>
+<script src="assets/assistant.js?v=6"></script>
+<script src="assets/search.js?v=6"></script>
+<script src="assets/panel.js?v=6"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
 
-const DEFAULT=(WXS.store.get().defaultCity)||{n:'قائمشهر، مازندران',lat:36.4631,lon:52.8604};
 const p=new URLSearchParams(location.search);
+const DEFAULT=WXSearch.pins()[0]||WXS.store.get().defaultCity;
+if(!p.get('name')&&!p.get('lat')&&!DEFAULT){location.replace('index.html');}
+const FALLBACK=DEFAULT||{n:'تهران',lat:35.6892,lon:51.389};
 const CITY={
-  n:p.get('name')||DEFAULT.n,
-  lat:(()=>{const v=parseFloat(p.get('lat'));return Number.isFinite(v)&&v>=-90&&v<=90?v:DEFAULT.lat})(),
-  lon:(()=>{const v=parseFloat(p.get('lon'));return Number.isFinite(v)&&v>=-180&&v<=180?v:DEFAULT.lon})()
+  n:p.get('name')||FALLBACK.n,
+  lat:(()=>{const v=parseFloat(p.get('lat'));return Number.isFinite(v)&&v>=-90&&v<=90?v:FALLBACK.lat})(),
+  lon:(()=>{const v=parseFloat(p.get('lon'));return Number.isFinite(v)&&v>=-180&&v<=180?v:FALLBACK.lon})()
 };
 document.title=CITY.n.split('،')[0]+' | آب و هوا';
+(function(){
+  const btn=document.getElementById('pinBtn');
+  function sync(){const on=WXSearch.isPinned(CITY);
+    document.getElementById('pinIc').textContent=on?'📌':'📍';
+    document.getElementById('pinLbl').textContent=on?'پین شده':'پین در صفحه اصلی';
+    btn.setAttribute('aria-pressed',on);}
+  btn.addEventListener('click',()=>{WXSearch.togglePin(CITY);sync();});
+  sync();
+})();
 const {pn,fmt,esc}=UI;
 const fmtT=v=>fmt(WXS.temp(v)), fmtW=v=>fmt(WXS.wind(v)), windU=()=>WXS.windUnit();
 const DNAMES=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
