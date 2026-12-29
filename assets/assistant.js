@@ -21,7 +21,10 @@
       .replace(/گرمه/g, 'گرم است').replace(/اونجا/g, 'آنجا')
       .replace(/اون/g, 'آن').replace(/همون/g, 'همان')
       .replace(/بپوشم چی|چی بپوشم/g, 'چه بپوشم')
-      .replace(/پس فردا/g, 'پس‌فردا');
+      .replace(/پس فردا/g, 'پس‌فردا')
+      .replace(/میگم|می گم/g, 'می‌گم').replace(/منظورته|منظورتون/g, 'منظورت')
+      .replace(/دیگه/g, 'دیگر').replace(/یه ساعت/g, 'یک ساعت')
+      .replace(/نیم ساعت/g, 'نیم‌ساعت').replace(/ربع ساعت/g, 'ربع‌ساعت');
   }
   var DAY_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
   function condName(code) { return global.UI ? global.UI.condName(code) : 'نامشخص'; }
@@ -99,15 +102,46 @@
     return FOLLOW.test(q) || /چی شد|پس چی|همان|آن روز|ببرم|نظرت|ادامه دارد|ادامه داره|شروع می|تمام می|اوجش|از چه ساعت|تا چه ساعت/.test(q) ||
       q.split(' ').length <= 3;
   }
+  var NUM_FA = { 'یک':1,'دو':2,'سه':3,'چهار':4,'پنج':5,'شش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12 };
+  function numOf(tok) { return NUM_FA[tok] != null ? NUM_FA[tok] : parseFloat(tok); }
+  /* زمان نسبی: «۲ ساعت دیگر»، «نیم‌ساعت دیگر»، «۴۵ دقیقه بعد» → دقیقه از الان */
+  function parseRelative(q) {
+    if (/نیم‌ساعت\s*(دیگر|بعد|آینده)?/.test(q) && /نیم‌ساعت/.test(q)) return { minutes: 30 };
+    if (/ربع‌ساعت/.test(q)) return { minutes: 15 };
+    var m = q.match(/(\d+(?:\.\d+)?|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)\s*ساعت\s*(دیگر|بعد|آینده)/);
+    if (m) return { minutes: Math.round(numOf(m[1]) * 60) };
+    m = q.match(/(\d+|پانزده|بیست|سی|چهل|پنجاه)\s*دقیقه\s*(دیگر|بعد|آینده)/);
+    if (m) return { minutes: { 'پانزده':15,'بیست':20,'سی':30,'چهل':40,'پنجاه':50 }[m[1]] || +m[1] };
+    if (/یک ساعت دیگر|ساعت دیگر/.test(q)) return { minutes: 60 };
+    return null;
+  }
+  /* ساعت مشخص: «ساعت ۹»، «امشب ساعت ۲۱:۳۰» */
+  function parseClock(q) {
+    var m = q.match(/ساعت\s*(\d{1,2})(?::(\d{2}))?/);
+    if (!m || parseRelative(q)) return null;
+    var hh = +m[1];
+    if (hh > 23) return null;
+    if (hh <= 12 && /شب|عصر|غروب|بعدازظهر/.test(q)) hh = hh % 12 + 12;
+    if (hh === 12 && /نیمه شب/.test(q)) hh = 0;
+    return { hour: hh, minute: m[2] ? +m[2] : 0 };
+  }
+  function isConfirm(q) { return /منظورت|یعنی/.test(q); }
+  function isCorrection(q) {
+    return /می‌گم|منظورم|اشتباه گفتی|اشتباه کردی|اصلاح/.test(q) ||
+      /^نه[ ،]/.test(q) || /نه،? ?برای/.test(q);
+  }
+
   /* زمینه مکالمه از تاریخچه + سؤال فعلی */
   function resolveContext(question, data, opts) {
-    var hist = ((opts && opts.history) || []).filter(function (m) { return m && m.role === 'me'; });
-    var ctx = { off: 0, dayExplicit: false, weekend: false, topic: '', period: '' };
+    var hist = ((opts && opts.history) || []).filter(function (m) { return m && m.role === 'me'; }).slice(-6);
+    var ctx = { off: 0, dayExplicit: false, weekend: false, topic: '', period: '', dayLabel: '' };
     function apply(q, isCurrent) {
       var day = detectDay(q, data), topic = detectTopic(q);
-      var per = /امشب|نیمه شب|tonight/.test(q) ? 'night' : /صبح/.test(q) ? 'morning' :
+      var per = /امشب|نیمه شب|(^| )شب( |$)|tonight/.test(q) ? 'night' : /صبح/.test(q) ? 'morning' :
         /ظهر/.test(q) ? 'noon' : /عصر|غروب/.test(q) ? 'evening' : '';
-      if (day) { ctx.off = day.off; ctx.dayExplicit = true; ctx.weekend = !!day.weekend; }
+      if (day) { ctx.off = day.off; ctx.dayExplicit = true; ctx.weekend = !!day.weekend;
+        var wdName = DAY_FA.filter(function (dn) { return q.indexOf(norm(dn)) >= 0; })[0];
+        ctx.dayLabel = wdName || ''; }
       else if (isCurrent && topic && !isFollowUp(q) && topic !== 'weather') {
         /* سؤال تازه بدون روز = امروز/۲۴ ساعت آینده، نه روز بحث قبلی */
         ctx.off = 0; ctx.dayExplicit = false; ctx.weekend = false;
@@ -121,11 +155,16 @@
     var follow = isFollowUp(q);
     apply(q, true);
     ctx.q = q; ctx.followUp = follow;
+    ctx.rel = parseRelative(q);
+    ctx.clock = ctx.rel ? null : parseClock(q);
+    ctx.confirm = isConfirm(q);
+    ctx.correction = isCorrection(q);
+    if (ctx.rel || ctx.clock) { ctx.topic = ctx.topic || 'weather'; }
     ctx.snow = /برف|snow/.test(q) || (follow && hist.some(function (m) { return /برف/.test(norm(m.text)); }));
     return ctx;
   }
 
-  function answer(question, data, cityName, opts) {
+  function answerInner(question, data, cityName, opts) {
     opts = opts || {};
     if (!data || !data.hourly || !data.current)
       return 'هنوز داده پیش‌بینی آماده نیست؛ یه لحظه دیگه دوباره بپرس.';
@@ -147,6 +186,7 @@
         .filter(function (i) { return i >= 0; });
     }
     function dayName(o) {
+      if (o === ctx.off && ctx.dayLabel) return ctx.dayLabel;
       if (o === 0) return 'امروز';
       if (o === 1) return 'فردا';
       if (o === 2) return 'پس‌فردا';
@@ -180,7 +220,7 @@
           maxPop: h.precipitation_probability[peak] || 0, total: total };
       });
     }
-    function precipAnswer(o, snowQ, whenLabel) {
+    function precipAnswer(o, snowQ, whenLabel, focus) {
       var list = ctx.dayExplicit || o > 0 ? dayIdx(o) : idxs(24);
       if (!list.length) list = idxs(24);
       var segs = precipSegments(list, snowQ);
@@ -191,6 +231,16 @@
       if (!segs.length)
         return (snowQ ? 'برفی' : 'بارش قابل توجهی') + ' ' + label + ' در ' + city +
           ' پیش‌بینی نمی‌شه؛ بیشترین احتمال بارش ' + fmt(maxPop) + '٪ است.';
+      if (focus === 'end')
+        return 'تا ساعت ' + hhEnd(segs[segs.length - 1].to) + ' ادامه داره؛ ' +
+          (snowQ ? 'برف' : 'بارش') + ' ' + label + ' از ساعت ' + hh(segs[0].from) +
+          ' شروع می‌شه و اوجش حدود ' + hh(segs[0].peak) +
+          ' با احتمال ' + fmt(segs[0].maxPop) + '٪ است.';
+      if (focus === 'start')
+        return 'از ساعت ' + hh(segs[0].from) + ' شروع می‌شه؛ ' +
+          (snowQ ? 'برف' : 'بارش') + ' ' + label + ' تا ساعت ' +
+          hhEnd(segs[segs.length - 1].to) + ' ادامه داره و اوجش حدود ' +
+          hh(segs[0].peak) + ' با احتمال ' + fmt(segs[0].maxPop) + '٪ است.';
       var desc = segs.map(function (s) {
         return 'از ساعت ' + hh(s.from) + ' تا ' + hhEnd(s.to) +
           ' (اوجش حدود ' + hh(s.peak) + ' با احتمال ' + fmt(s.maxPop) + '٪)';
@@ -219,9 +269,76 @@
           d ? d.wind_gusts_10m_max[o] : cur.wind_gusts_10m, d ? d.uv_index_max[o] : null);
     }
 
+    /* وضعیت نقطه‌ای یک لحظه مشخص با درون‌یابی بین ساعت‌ها */
+    function pointAt(targetMs, label) {
+      var times = h.time.map(function (t) { return Date.parse(t); });
+      if (targetMs <= times[0] || targetMs > times[times.length - 1])
+        return 'برای ' + label + ' داده ساعتی در دسترس نیست؛ پیش‌بینی فقط تا ۷ روز آینده است.';
+      var i = 0;
+      while (i < times.length - 2 && times[i + 1] < targetMs) i++;
+      var f = (targetMs - times[i]) / Math.max(1, times[i + 1] - times[i]);
+      function ip(arr) {
+        if (!arr || arr[i] == null) return arr ? arr[i + 1] : null;
+        if (arr[i + 1] == null) return arr[i];
+        return arr[i] + (arr[i + 1] - arr[i]) * f;
+      }
+      var temp = ip(h.temperature_2m), feels = ip(h.apparent_temperature);
+      var pop = ip(h.precipitation_probability), wind = ip(h.wind_speed_10m);
+      var gust = ip(h.wind_gusts_10m), hum = ip(h.relative_humidity_2m);
+      var code = h.weather_code[f < 0.5 ? i : i + 1];
+      var clock = pn(new Date(targetMs).toISOString().slice(11, 16));
+      var diff = temp != null && cur.temperature_2m != null ? temp - cur.temperature_2m : null;
+      return label + ' (ساعت ' + clock + ') در ' + city + ': ' + condName(code) +
+        '، دما ' + fmt(temp) + ' درجه' +
+        (feels != null ? ' (احساس ' + fmt(feels) + ' درجه)' : '') +
+        (pop != null ? '، احتمال بارش ' + fmt(pop) + '٪' : '') +
+        (wind != null ? '، باد ' + fmt(wind) + ' کیلومتر بر ساعت' : '') +
+        (gust != null && gust >= 35 ? ' با تندباد ' + fmt(gust) : '') +
+        (hum != null ? ' و رطوبت ' + fmt(hum) + '٪' : '') + '.' +
+        (diff != null && Math.abs(diff) >= 1
+          ? ' نسبت به الان ' + fmt(Math.abs(diff)) + ' درجه ' + (diff > 0 ? 'گرم‌تر' : 'سردتر') + ' می‌شه.'
+          : ' تقریباً مثل الان می‌مونه.') +
+        (pop != null && pop >= 40 ? ' چتر یادت نره.' : '');
+    }
+    function relativeLabel(mins) {
+      if (mins === 30) return 'نیم‌ساعت دیگر';
+      if (mins === 15) return 'ربع‌ساعت دیگر';
+      if (mins % 60 === 0) return pn(mins / 60) + ' ساعت دیگر';
+      return pn(mins) + ' دقیقه دیگر';
+    }
+    /* بازه دوره روز؛ شب از ۲۱ تا ۳ بامداد روز بعد */
+    function periodIdxs(o, period) {
+      var want = period === 'night' ? [21, 22, 23] :
+        period === 'morning' ? [6, 7, 8, 9, 10] :
+        period === 'noon' ? [11, 12, 13, 14] : [15, 16, 17, 18, 19, 20];
+      var sel = dayIdx(o).filter(function (i) { return want.indexOf(+h.time[i].slice(11, 13)) >= 0; });
+      if (period === 'night')
+        sel = sel.concat(dayIdx(o + 1).filter(function (i) { return +h.time[i].slice(11, 13) <= 3; }));
+      if (o === 0 && !ctx.confirm) sel = sel.filter(function (i) { return i >= start; });
+      return sel;
+    }
+    function periodAnswer(o, period) {
+      var sel = periodIdxs(o, period);
+      var perFa = { night: 'شب', morning: 'صبح', noon: 'ظهر', evening: 'عصر' }[period];
+      var label = (o === 0 && period === 'night' && !ctx.dayLabel) ? 'امشب'
+        : dayName(o) + ' ' + perFa;
+      if (!sel.length) return label + ' در ' + city + ' داده ساعتی کاملی در دسترس نیست.';
+      var lo = Math.min.apply(null, sel.map(function (i) { return h.temperature_2m[i]; }));
+      var hi = Math.max.apply(null, sel.map(function (i) { return h.temperature_2m[i]; }));
+      var pp = Math.max.apply(null, sel.map(function (i) { return h.precipitation_probability[i] || 0; }));
+      var segs = precipSegments(sel, ctx.snow);
+      var mid = sel[Math.floor(sel.length / 2)];
+      var out = label + ' در ' + city + ': ' + condName(h.weather_code[mid]) +
+        '، دما ' + fmt(lo) + ' تا ' + fmt(hi) + ' درجه، بیشترین احتمال بارش ' + fmt(pp) + '٪';
+      if (segs.length)
+        out += '؛ بارش از ساعت ' + hh(segs[0].from) + ' تا ' + hhEnd(segs[segs.length - 1].to) +
+          ' (اوج حدود ' + hh(segs[0].peak) + ')';
+      return out + '.';
+    }
+
     /* چند قصد در یک پیام: «بارون کی میاد و چی بپوشم؟» */
     var parts = q.split(/\s+و\s+|؛/).filter(function (p) { return p.trim().length > 2; });
-    if (parts.length > 1 && !ctx.followUp) {
+    if (parts.length > 1 && !ctx.followUp && !ctx.rel && !ctx.confirm && !ctx.correction) {
       var topics = parts.map(detectTopic).filter(Boolean);
       var uniq = topics.filter(function (t, i) { return topics.indexOf(t) === i; });
       if (uniq.length > 1) {
@@ -231,10 +348,39 @@
       }
     }
 
+    /* اصلاح یا تأیید کاربر: اول زمینه را اصلاح کن، بعد جواب بده */
+    var ack = ctx.correction ? 'درست می‌گی، اصلاحش می‌کنم: '
+      : ctx.confirm ? 'آره، دقیقاً همون رو می‌گم: ' : '';
+    if (ctx.rel) {
+      var nowMs = Date.parse(cur.time);
+      return ack + pointAt(nowMs + ctx.rel.minutes * 60000, relativeLabel(ctx.rel.minutes));
+    }
+    if (ctx.clock) {
+      var base = d && d.time[off] ? d.time[off] : (cur.time || '').slice(0, 10);
+      var target = Date.parse(base + 'T' + String(ctx.clock.hour).padStart(2, '0') + ':' +
+        String(ctx.clock.minute).padStart(2, '0') + ':00');
+      var nowMs2 = Date.parse(cur.time);
+      if (!ctx.dayExplicit && target <= nowMs2) target += 864e5;
+      var clockLabel = (ctx.period ? { night:'امشب', morning:'صبح', noon:'ظهر', evening:'عصر' }[ctx.period] + ' ' : '') +
+        (off > 0 || target - nowMs2 > 12 * 3600000 ? dayName(off || 1) + ' ' : '') +
+        'ساعت ' + pn(String(ctx.clock.hour).padStart(2, '0') + ':' + String(ctx.clock.minute).padStart(2, '0'));
+      return ack + pointAt(target, clockLabel.trim());
+    }
+    if ((ctx.confirm || ctx.correction) && (ctx.dayExplicit || ctx.period)) {
+      if (ctx.period) return ack + periodAnswer(off, ctx.period);
+      return ack + (daySummary(off) || precipAnswer(off, ctx.snow));
+    }
+    if (ctx.confirm || ctx.correction) {
+      return 'بذار دقیق بگم: منظورت ' + dayName(off) +
+        (topic === 'rain' ? ' و بارشش' : '') + ' است؟ ' +
+        (topic === 'rain' ? precipAnswer(off, ctx.snow) : (daySummary(off) || ''));
+    }
+
     /* پیگیری زمانی: «از چه ساعتی؟» «تا کی ادامه داره؟» «اوجش کیه؟» */
     if (/از چه ساعت|چه ساعتی|کی شروع|شروع می|تا کی|تا چه ساعت|تمام می|تموم می|ادامه|اوج|چقدر طول/.test(q) &&
         (topic === 'rain' || topic === 'weather' || topic === '')) {
-      return precipAnswer(off, ctx.snow);
+      return precipAnswer(off, ctx.snow, null,
+        /تا کی|تا چه ساعت|تمام|تموم|ادامه/.test(q) ? 'end' : 'start');
     }
     if (/چقدر/.test(q) && topic === 'rain') return precipAnswer(off, ctx.snow);
     if (ctx.followUp && /آنجا|آن روز|همان روز/.test(q)) return daySummary(off) || precipAnswer(off, ctx.snow);
@@ -382,22 +528,7 @@
           }
           if (wp.length) return 'آخر هفته در ' + city + ' — ' + wp.join('؛ ') + '.';
         }
-        if (ctx.period) {
-          var want = ctx.period === 'night' ? [21, 22, 23, 0, 1, 2, 3] :
-            ctx.period === 'morning' ? [6, 7, 8, 9, 10] :
-            ctx.period === 'noon' ? [11, 12, 13, 14] : [16, 17, 18, 19, 20];
-          var sel = (ctx.dayExplicit && off > 0 ? dayIdx(off) : idxs(30))
-            .filter(function (i) { return want.indexOf(+h.time[i].slice(11, 13)) >= 0; }).slice(0, 7);
-          if (sel.length) {
-            var lo = Math.min.apply(null, sel.map(function (i) { return h.temperature_2m[i]; }));
-            var hi2 = Math.max.apply(null, sel.map(function (i) { return h.temperature_2m[i]; }));
-            var pp = Math.max.apply(null, sel.map(function (i) { return h.precipitation_probability[i] || 0; }));
-            var perFa = { night: 'امشب', morning: 'صبح', noon: 'ظهر', evening: 'عصر' }[ctx.period];
-            return perFa + (off > 0 ? ' ' + dayName(off) : '') + ' در ' + city + ': ' +
-              condName(h.weather_code[sel[Math.floor(sel.length / 2)]]) + '، دما ' + fmt(lo) +
-              ' تا ' + fmt(hi2) + ' درجه و بیشترین احتمال بارش ' + fmt(pp) + '٪.';
-          }
-        }
+        if (ctx.period) return periodAnswer(off, ctx.period);
         return daySummary(off) || precipAnswer(off, false);
       }
     }
@@ -436,6 +567,23 @@
     /* نامفهوم: شفاف بپرس، متن آماده تکراری نده */
     return 'دقیق نفهمیدم منظورت چیه 🤔 درباره چی می‌خوای بدونی؟ مثلاً بگو «بارون کی میاد؟»، ' +
       '«جمعه هوا چطوره؟» یا «فردا چی بپوشم؟» تا دقیق جواب بدم.';
+  }
+
+  /* هرگز جواب قبلی را عیناً تکرار نکن */
+  function answer(question, data, cityName, opts) {
+    opts = opts || {};
+    var text = answerInner(question, data, cityName, opts);
+    var hist = opts.history || [];
+    var lastBot = null, lastMe = null;
+    hist.forEach(function (m) {
+      if (m && m.role === 'bot') lastBot = m.text;
+      if (m && m.role === 'me') lastMe = m.text;
+    });
+    if (lastBot && text === lastBot && norm(question) !== norm(lastMe || '')) {
+      return 'این سؤال رو دقیق نگرفتم تا جواب تکراری ندم 🤔 منظورت ساعت مشخصیه، یه روز خاصه، یا بارش و لباس؟ ' +
+        'مثلاً بگو «۲ ساعت دیگر هوا چطوره؟» یا «پنجشنبه شب بارون میاد؟»';
+    }
+    return text;
   }
 
   /* جواب غنی: متن + کارت ساعتی همان روزِ زمینه مکالمه */

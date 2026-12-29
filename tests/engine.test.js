@@ -99,5 +99,25 @@ ok(single.current.temperature_2m === 10 && single.nModels === 1, 'fallback تک�
 const url = WX.forecastUrl(36.46, 52.86, WX.MODELS.map(m => m.id));
 ok(url.includes('models=ecmwf_ifs025') && url.includes('timezone=auto'), 'URL درخواست درست ساخته شد');
 
+
+/* سازگاری روزانه با ساعتی + کالیبراسیون اطمینان */
+{
+  const time=[],temp=[],pop=[],prec=[],code=[],gust=[],wind=[],uv=[];
+  for(let hr=0;hr<24;hr++){ time.push(`2026-12-29T${String(hr).padStart(2,'0')}:00`);
+    temp.push(hr); pop.push(hr===15?90:10); prec.push(hr>=14&&hr<=16?1:0);
+    code.push(hr>=14&&hr<=16?63:1); gust.push(hr===15?55:20); wind.push(15); uv.push(3); }
+  const daily={time:['2026-12-29'],weather_code:[0],temperature_2m_max:[99],
+    temperature_2m_min:[-9],precipitation_probability_max:[1],precipitation_sum:[0],
+    wind_gusts_10m_max:[1],wind_speed_10m_max:[1],uv_index_max:[0]};
+  WX.reconcileDaily({time,temperature_2m:temp,precipitation_probability:pop,precipitation:prec,
+    weather_code:code,wind_gusts_10m:gust,wind_speed_10m:wind,uv_index:uv},daily);
+  ok(daily.temperature_2m_max[0]===23&&daily.temperature_2m_min[0]===0,'روزانه از ساعتی: بیشینه/کمینه');
+  ok(daily.precipitation_probability_max[0]===90&&daily.precipitation_sum[0]===3,'روزانه از ساعتی: بارش و احتمال');
+  ok(daily.weather_code[0]===63&&daily.wind_gusts_10m_max[0]===55,'روزانه از ساعتی: کد وضعیت و تندباد');
+  ok(WX.confidence(0.3,10,0)>WX.confidence(1,10,0)&&WX.confidence(1,10,0)>WX.confidence(3,10,120),
+    'اطمینان با پراکندگی و افق کم می‌شود');
+  ok(WX.confidence(0,10,0)<=96,'اطمینان سقف صادقانه دارد');
+}
+
 console.log('\n' + pass + ' پاس، ' + fail + ' خطا');
 process.exit(fail ? 1 : 0);
