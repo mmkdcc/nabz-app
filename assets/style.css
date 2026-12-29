@@ -461,3 +461,43 @@ body.chat-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
 .wx-toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--text);color:var(--bg);padding:11px 20px;border-radius:999px;font-size:.86rem;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:200;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .wx-toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ===== دستیار زنده‌تر: ربات دوستانه + انیمیشن چت ===== */
+.robot-fab{background:linear-gradient(135deg,#19b3d6,#0e7fa8 55%,#155e8a);background-size:180% 180%;
+  animation:fabIn .45s cubic-bezier(.22,1,.36,1) both,fabFloat 3.6s ease-in-out 1s infinite,fabGlow 5s ease infinite}
+.robot-fab::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(25,179,214,.45);
+  animation:fabRing 2.8s ease-out infinite;pointer-events:none}
+.robot-fab:hover{animation-play-state:running;transform:translateY(-3px) scale(1.06) rotate(-3deg)}
+@keyframes fabFloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@keyframes fabGlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes fabRing{0%{transform:scale(.92);opacity:.8}70%,100%{transform:scale(1.22);opacity:0}}
+.rb-eye{transform-origin:center;transform-box:fill-box;animation:rbBlink 4.6s infinite}
+@keyframes rbBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+.rb-ant{animation:rbAnt 2.2s ease-in-out infinite}
+@keyframes rbAnt{0%,100%{opacity:1}50%{opacity:.45}}
+.as-avatar,.as-mini,.as-empty .as-big{background:linear-gradient(135deg,#19b3d6,#0e7fa8 60%,#155e8a)}
+.as-empty .as-big{width:64px;height:64px;border-radius:20px;animation:fabFloat 3.4s ease-in-out infinite}
+.as-empty .as-big svg{width:38px;height:38px}
+.as-status i{animation:rbAnt 1.8s ease-in-out infinite}
+.chat-overlay{transition:opacity .28s ease}
+.chat-panel{transform:translateY(36px) scale(.97);opacity:.6;
+  transition:transform .38s cubic-bezier(.22,1.25,.36,1),opacity .28s ease}
+.chat-overlay.show .chat-panel{transform:none;opacity:1}
+.as-row{animation:asPop .42s cubic-bezier(.22,1.3,.36,1) both}
+.as-row.me{animation-name:asPopMe}
+@keyframes asPop{from{opacity:0;transform:translateY(12px) translateX(-8px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes asPopMe{from{opacity:0;transform:translateY(12px) translateX(8px) scale(.96)}to{opacity:1;transform:none}}
+.as-chip{animation:chipIn .45s cubic-bezier(.22,1.3,.36,1) both}
+.as-chip:hover{transform:translateY(-2px)}
+@keyframes chipIn{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:none}}
+.as-typing i{background:var(--accent);animation:asWave 1.1s ease-in-out infinite}
+@keyframes asWave{0%,60%,100%{transform:translateY(0) scale(1);opacity:.4}30%{transform:translateY(-6px) scale(1.25);opacity:1}}
+.as-send{transition:transform .18s,box-shadow .18s}
+.as-send:hover{transform:translateY(-2px) rotate(-6deg);box-shadow:0 10px 22px rgba(14,127,168,.45)}
+.as-send.fly svg{animation:sendFly .5s cubic-bezier(.22,1,.36,1)}
+@keyframes sendFly{0%{transform:scaleX(-1) translate(0,0)}45%{transform:scaleX(-1) translate(-7px,-7px) scale(1.15)}100%{transform:scaleX(-1) translate(0,0)}}
+.as-form input{transition:border-color .2s,box-shadow .25s,transform .2s}
+.as-form input:focus{transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){
+  .robot-fab,.robot-fab::after,.rb-eye,.rb-ant,.as-empty .as-big,.as-status i{animation:none!important}
+}

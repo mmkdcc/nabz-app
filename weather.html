@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=7">
+<link rel="stylesheet" href="assets/style.css?v=8">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -41,24 +41,24 @@
     <div class="as-head">
       <div class="as-avatar" data-ic="robot"></div>
       <div><div class="as-title">دستیار آب‌وهوا</div>
-      <div class="as-status"><i></i>محلی و آماده</div></div>
+      <div class="as-status"><i></i>آنلاینم، بپرس!</div></div>
       <button type="button" class="as-clear" id="asClear" aria-label="پاک کردن گفتگو">گفتگوی تازه</button>
       <button type="button" class="chat-close" id="chatClose" aria-label="بستن چت">✕</button>
     </div>
     <div class="as-msgs" id="asMsgs" aria-live="polite" aria-label="گفتگو با دستیار"></div>
     <div class="as-chips" id="asChips" role="group" aria-label="سؤال‌های پیشنهادی"></div>
     <form class="as-form" id="asForm"><input id="asInput" type="text" enterkeyhint="send"
-      placeholder="بپرس… مثلاً: باران کی می‌آید؟" aria-label="سؤال از دستیار" autocomplete="off">
+      placeholder="بپرس… مثلاً: بارون کی میاد؟" aria-label="سؤال از دستیار" autocomplete="off">
       <button type="submit" class="as-send" id="asSend" aria-label="ارسال سؤال"><span data-ic="send"></span></button></form>
   </div>
 </div>
 
-<script src="assets/engine.js?v=7"></script>
-<script src="assets/ui.js?v=7"></script>
-<script src="assets/settings.js?v=7"></script>
-<script src="assets/assistant.js?v=7"></script>
-<script src="assets/search.js?v=7"></script>
-<script src="assets/panel.js?v=7"></script>
+<script src="assets/engine.js?v=8"></script>
+<script src="assets/ui.js?v=8"></script>
+<script src="assets/settings.js?v=8"></script>
+<script src="assets/assistant.js?v=8"></script>
+<script src="assets/search.js?v=8"></script>
+<script src="assets/panel.js?v=8"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -394,7 +394,7 @@ function asRowHtml(m){
     '<div class="as-msg bot">'+asRichText(m.text)+asHoursHtml(m.hours)+'</div></div>';
 }
 function asEmptyHtml(){
-  return '<div class="as-empty"><div class="as-big">'+UI.icon('spark')+'</div>'+
+  return '<div class="as-empty"><div class="as-big">'+UI.icon('robot')+'</div>'+
     '<h3>سلام! من دستیار هوای '+esc(CITY.n.split('،')[0])+'‌ام</h3>'+
     '<p>از پیش‌بینی همین صفحه جواب دقیق می‌دهم؛<br>یک سؤال پیشنهادی را انتخاب کن یا خودت بنویس.</p></div>';
 }
@@ -413,8 +413,8 @@ function askAssistant(q){
   box.insertAdjacentHTML('beforeend',asRowHtml(mine));
   const typing=document.createElement('div');
   typing.className='as-row bot';typing.id='asTyping';
-  typing.innerHTML='<div class="as-mini">'+UI.icon('spark')+'</div>'+
-    '<div class="as-msg bot as-typing" aria-label="دستیار در حال نوشتن"><i></i><i></i><i></i></div>';
+  typing.innerHTML='<div class="as-mini">'+UI.icon('robot')+'</div>'+
+    '<div class="as-msg bot as-typing" aria-label="دستیار داره می‌نویسه"><i></i><i></i><i></i></div>';
   box.appendChild(typing);asScroll(box);
   const rich=WXA.answerRich(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi,history:window.__asChat.slice(0,-1)});
   setTimeout(()=>{
@@ -429,7 +429,7 @@ function askAssistant(q){
   },520+Math.min(rich.text.length*2,520));
 }
 document.addEventListener('submit',e=>{
-  if(e.target.id==='asForm'){e.preventDefault();const inp=document.getElementById('asInput');
+  if(e.target.id==='asForm'){e.preventDefault();const inp=document.getElementById('asInput');const sb=document.getElementById('asSend');if(sb&&inp.value.trim()){sb.classList.remove('fly');void sb.offsetWidth;sb.classList.add('fly');}
     askAssistant(inp.value);inp.value='';}
 });
 document.addEventListener('click',e=>{
@@ -472,7 +472,7 @@ document.addEventListener('keydown',e=>{
   });
   const fab=document.getElementById('robotFab'), ov=document.getElementById('chatOverlay');
   document.getElementById('asChips').innerHTML=
-    WXA.SUGGESTIONS.slice(0,4).map(q=>'<button type="button" class="as-chip">'+esc(q)+'</button>').join('');
+    WXA.SUGGESTIONS.slice(0,4).map((q,i)=>'<button type="button" class="as-chip" style="animation-delay:'+(i*70)+'ms">'+esc(q)+'</button>').join('');
   document.getElementById('asMsgs').innerHTML=asChatHtml();
   window.openChat=function(){
     ov.hidden=false; document.body.classList.add('chat-open');
