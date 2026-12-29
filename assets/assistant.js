@@ -11,7 +11,12 @@
   function norm(q) {
     return String(q || '').toLowerCase()
       .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
-      .replace(/[؟?!.،,]/g, ' ').replace(/\s+/g, ' ').trim();
+      .replace(/[؟?!.،,]/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/بارون/g,'باران').replace(/میاد|می آد/g,'می‌آید')
+      .replace(/میشه|می شه/g,'می‌شود').replace(/چیه/g,'چیست')
+      .replace(/کیه/g,'کی است').replace(/چطوره/g,'چطور است')
+      .replace(/خوبه/g,'خوب است').replace(/سرده/g,'سرد است')
+      .replace(/گرمه/g,'گرم است').replace(/بپوشم چی|چی بپوشم/g,'چه بپوشم');
   }
   var DAY_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
   function condName(code) {
@@ -23,17 +28,17 @@
 
   function clothing(feels, pop, windKmh, uv) {
     var parts = [];
-    if (feels == null) return 'داده دما کامل نیست.';
+    if (feels == null) return 'داده دما کامل نیست، یه کم صبر کن.';
     if (feels <= 0) parts.push('لباس خیلی گرم: کاپشن ضخیم، شال و دستکش');
     else if (feels <= 8) parts.push('کاپشن گرم و لباس لایه‌ای');
     else if (feels <= 14) parts.push('ژاکت یا کاپشن سبک');
-    else if (feels <= 20) parts.push('لباس آستین‌بلند سبک کافی است');
+    else if (feels <= 20) parts.push('لباس آستین‌بلند سبک کافیه');
     else if (feels <= 27) parts.push('تی‌شرت و لباس خنک');
-    else parts.push('لباس خیلی خنک و روشن؛ آب همراه داشته باش');
+    else parts.push('لباس خیلی خنک و روشن؛ آب همرات باشه');
     if (pop != null && pop >= 40) parts.push('چتر یا بارانی حتماً بردار');
-    else if (pop != null && pop >= 20) parts.push('یک چتر کوچک بد نیست');
-    if (windKmh != null && windKmh >= 35) parts.push('بادگیر هم لازم می‌شود');
-    if (uv != null && uv >= 6) parts.push('ضدآفتاب و عینک آفتابی فراموش نشود');
+    else if (pop != null && pop >= 20) parts.push('یه چتر کوچیک بد نیست');
+    if (windKmh != null && windKmh >= 35) parts.push('بادگیر هم لازم می‌شه');
+    if (uv != null && uv >= 6) parts.push('ضدآفتاب و عینک آفتابی یادت نره');
     return parts.join('؛ ') + '.';
   }
 
@@ -41,7 +46,7 @@
   function answer(question, data, cityName, opts) {
     opts = opts || {};
     if (!data || !data.hourly || !data.current)
-      return 'هنوز داده پیش‌بینی آماده نیست؛ چند لحظه دیگر دوباره بپرس.';
+      return 'هنوز داده پیش‌بینی آماده نیست؛ یه لحظه دیگه دوباره بپرس.';
     var q = norm(question);
     /* حافظه مکالمه: موضوع و روز سؤال قبلی برای پیگیری‌های کوتاه */
     var hist = (opts.history || []).filter(function (m) { return m && m.role === 'me'; });
@@ -122,9 +127,9 @@
       if (!hits.length)
         return (snowQ ? 'برفی' : 'بارش قابل توجهی') + ' در ' +
           (/فردا|tomorrow/.test(q) ? dayName(off) : '۲۴ ساعت آینده') +
-          ' پیش‌بینی نمی‌شود؛ بیشترین احتمال بارش ' + fmt(maxPop) + '٪ است.' +
+          ' پیش‌بینی نمی‌شه؛ بیشترین احتمال بارش ' + fmt(maxPop) + '٪ است.' +
           (en ? ' No significant precipitation expected.' : '');
-      return (snowQ ? 'برف' : 'بارش') + ' از ' + hourRange(hits) + ' پیش‌بینی می‌شود؛ ' +
+      return (snowQ ? 'برف' : 'بارش') + ' از ' + hourRange(hits) + ' پیش‌بینی می‌شه؛ ' +
         'بیشترین احتمال ' + fmt(maxPop) + '٪ و مجموع بارش حدود ' + fmt(total, 1) + ' میلی‌متر است.';
     }
     /* --- لباس --- */
@@ -155,7 +160,7 @@
       wl.forEach(function (i) { if ((h.wind_gusts_10m[i] || 0) > (h.wind_gusts_10m[wBest] || 0)) wBest = i; });
       return 'الآن باد ' + fmt(cur.wind_speed_10m) + ' کیلومتر بر ساعت است؛ ' +
         'شدیدترین تندباد ۲۴ ساعت آینده ' + fmt(h.wind_gusts_10m[wBest]) +
-        ' کیلومتر بر ساعت، حدود ساعت ' + pn(h.time[wBest].slice(11, 16)) + ' پیش‌بینی می‌شود.';
+        ' کیلومتر بر ساعت، حدود ساعت ' + pn(h.time[wBest].slice(11, 16)) + ' پیش‌بینی می‌شه.';
     }
     /* --- آخر هفته --- */
     if (/آخر هفته|اخر هفته|weekend/.test(q) && d) {
@@ -226,8 +231,8 @@
     if (/رطوبت|humidity|شرجی/.test(q))
       return 'رطوبت الآن ' + fmt(cur.relative_humidity_2m) + '٪ است' +
         (cur.dew_point_2m != null ? ' و نقطه شبنم ' + fmt(cur.dew_point_2m) + ' درجه' : '') + '؛ ' +
-        (cur.relative_humidity_2m >= 75 ? 'هوا شرجی حس می‌شود.' :
-         cur.relative_humidity_2m <= 35 ? 'هوا خشک است؛ آب کافی بخور.' : 'در محدوده راحتی است.');
+        (cur.relative_humidity_2m >= 75 ? 'هوا شرجی حس می‌شه.' :
+         cur.relative_humidity_2m <= 35 ? 'هوا خشکه؛ آب کافی بخور.' : 'در محدوده راحتی است.');
     if (/فشار|pressure/.test(q)) {
       var pr = h.surface_pressure ? h.surface_pressure[start] : null;
       return pr != null ? 'فشار هوا الآن حدود ' + fmt(pr) + ' هکتوپاسکال است.' :
@@ -242,7 +247,7 @@
     if (/احساس|حس می|feels/.test(q))
       return 'دما الآن ' + fmt(cur.temperature_2m) + ' درجه است ولی به‌خاطر ' +
         (cur.wind_speed_10m >= 20 ? 'باد' : cur.relative_humidity_2m >= 70 ? 'رطوبت' : 'شرایط محیط') +
-        ' مثل ' + fmt(cur.apparent_temperature) + ' درجه حس می‌شود.';
+        ' مثل ' + fmt(cur.apparent_temperature) + ' درجه حس می‌شه.';
     /* --- امشب / صبح / عصر --- */
     if (/امشب|tonight|صبح|عصر|ظهر|نیمه شب|نیمه‌شب/.test(q)) {
       var want = /امشب|tonight|نیمه/.test(q) ? [21, 22, 23, 0, 1, 2, 3] :
@@ -264,7 +269,7 @@
       return coldDay >= 0
         ? 'بله، ' + dayName(coldDay) + ' کمینه دما به ' + fmt(d.temperature_2m_min[coldDay]) +
           ' درجه می‌رسد؛ مراقب یخ‌زدگی لوله‌ها و جاده باش.'
-        : 'در ۷ روز آینده یخبندانی پیش‌بینی نمی‌شود؛ سردترین کمینه ' +
+        : 'در ۷ روز آینده یخبندانی پیش‌بینی نمی‌شه؛ سردترین کمینه ' +
           fmt(Math.min.apply(null, d.temperature_2m_min)) + ' درجه است.';
     }
     if (/گرما|گرم می|heat|داغ/.test(q) && d) {
@@ -287,8 +292,8 @@
       });
       return risk.length
         ? 'برای رانندگی در ۲۴ ساعت آینده حواست به ' + hourRange(risk) +
-          ' باشد؛ بارش یا باد شدید پیش‌بینی می‌شود.'
-        : 'شرایط جاده در ۲۴ ساعت آینده آرام به نظر می‌رسد؛ بارش یا باد خطرناکی پیش‌بینی نمی‌شود.';
+          ' باشد؛ بارش یا باد شدید پیش‌بینی می‌شه.'
+        : 'شرایط جاده در ۲۴ ساعت آینده آرام به نظر می‌رسد؛ بارش یا باد خطرناکی پیش‌بینی نمی‌شه.';
     }
     /* --- کشاورزی و باغ --- */
     if (/کشاورزی|باغ|آبیاری|محصول|سمپاشی|کود|گلخانه/.test(q) && d) {
@@ -297,7 +302,7 @@
       return 'در ۴۸ ساعت آینده مجموع بارش حدود ' + fmt(rainSoon, 1) + ' میلی‌متر و سردترین کمینه ' +
         fmt(frost) + ' درجه است؛ ' + (rainSoon >= 5 ? 'آبیاری را عقب بینداز و سم‌پاشی را به بعد از بارش موکول کن.' :
         frost <= 2 ? 'مراقب سرمازدگی محصول باش و پوشش محافظ آماده کن.' :
-        'شرایط برای آبیاری صبح زود و کار باغ مناسب است.') +
+        'شرایط برای آبیاری صبح زود و کار باغ مناسبه.') +
         ' اگر خواستی، ساعت دقیق بارش را هم می‌گویم.';
     }
     /* --- ماهیگیری / شنا / کمپ / عکاسی --- */
@@ -387,9 +392,9 @@
   }
 
   var SUGGESTIONS = [
-    'باران کی می‌آید؟', 'فردا چه بپوشم؟', 'سردترین ساعت کی است؟',
-    'آخر هفته چطور است؟', 'بهترین زمان بیرون رفتن؟', 'باد چقدر شدید می‌شود؟',
-    'بهترین روز هفته کدام است؟', '۶ ساعت آینده چه می‌شود؟'
+    'بارون کی میاد؟', 'فردا چی بپوشم؟', 'امشب سرد می‌شه؟',
+    'آخر هفته هوا چطوره؟', 'کی برم بیرون بهتره؟', 'باد خیلی شدید می‌شه؟',
+    'بهترین روز هفته کدومه؟', 'شش ساعت آینده چه خبره؟'
   ];
   var api = { answer: answer, answerRich: answerRich, clothing: clothing, norm: norm, SUGGESTIONS: SUGGESTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
