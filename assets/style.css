@@ -394,3 +394,32 @@ section:nth-of-type(4){animation-delay:.15s}
 .precip-chart .pc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
 .precip-chart .pc i{width:100%;max-width:16px;border-radius:4px 4px 2px 2px;background:var(--rain);min-height:2px}
 .precip-chart .pc span{font-size:.58rem;color:var(--faint)}
+
+/* ===== دکمه شناور ربات + پنل چت ===== */
+.robot-fab{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));inset-inline-end:20px;z-index:60;
+  width:60px;height:60px;border-radius:50%;border:none;cursor:pointer;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,var(--accent),#155e8a);box-shadow:0 10px 26px rgba(14,127,168,.45);
+  transition:transform .18s,box-shadow .18s;animation:fabIn .45s cubic-bezier(.22,1,.36,1) both}
+@keyframes fabIn{from{opacity:0;transform:translateY(16px) scale(.85)}to{opacity:1;transform:none}}
+.robot-fab:hover{transform:translateY(-2px) scale(1.04)}
+.robot-fab:active{transform:scale(.93)}
+.robot-fab:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.robot-fab .fab-ic{width:30px;height:30px;display:grid;place-items:center}
+.robot-fab .fab-dot{position:absolute;top:3px;inset-inline-start:3px;width:12px;height:12px;border-radius:50%;
+  background:var(--good);border:2.5px solid var(--bg)}
+.chat-overlay{position:fixed;inset:0;z-index:70;background:rgba(10,18,28,.45);backdrop-filter:blur(3px);
+  opacity:0;transition:opacity .22s}
+.chat-overlay.show{opacity:1}
+.chat-panel{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);
+  transform:translateY(24px);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.chat-overlay.show .chat-panel{transform:none}
+.chat-panel .as-msgs{flex:1;max-height:none}
+.chat-panel .as-form{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.chat-close{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--soft);
+  color:var(--muted);font-size:.95rem;cursor:pointer;flex-shrink:0;display:grid;place-items:center}
+.chat-close:hover{color:var(--bad);border-color:var(--bad)}
+body.chat-open{overflow:hidden}
+@media(min-width:641px){
+  .chat-panel{inset:auto;bottom:24px;inset-inline-end:24px;width:400px;height:min(620px,calc(100dvh - 48px));
+    border-radius:22px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(10,25,40,.35);overflow:hidden}
+}
