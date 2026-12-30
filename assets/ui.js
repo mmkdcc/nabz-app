@@ -26,6 +26,7 @@
     spark: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4Z"/><path d="M19 16.5l.8 2.2 2.2.8-2.2.8L19 22.5l-.8-2.2-2.2-.8 2.2-.8Z"/>',
     robot: '<path d="M12 7.5V4.2"/><circle class="rb-ant" cx="12" cy="3.2" r="1.5" fill="currentColor" stroke="none"/><rect x="4" y="7.5" width="16" height="12.5" rx="4.5"/><path d="M4 12.5H2.8M21.2 12.5H20" stroke-linecap="round"/><circle class="rb-eye" cx="9" cy="13" r="1.15" fill="currentColor" stroke="none"/><circle class="rb-eye" cx="15" cy="13" r="1.15" fill="currentColor" stroke="none"/><path d="M9.6 16.6c.7.8 1.5 1.2 2.4 1.2s1.7-.4 2.4-1.2"/><circle class="rb-cheek" cx="6.8" cy="15.8" r=".9" fill="currentColor" stroke="none" opacity=".45"/><circle class="rb-cheek" cx="17.2" cy="15.8" r=".9" fill="currentColor" stroke="none" opacity=".45"/>',
     send: '<path d="M21 3 10.5 13.5"/><path d="M21 3 14 21l-3.5-7.5L3 10Z"/>',
+    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/>',
     sunset: '<path d="M5 18h14M7 21h10"/><path d="M8 15a4 4 0 0 1 8 0"/><path d="M12 2.5V5M12 5l-2-2M12 5l2-2M4.6 8.6l1.8 1M19.4 8.6l-1.8 1"/>'
   };
@@ -91,6 +92,23 @@
     return 'عدم‌قطعیت زیاد';
   }
 
-  global.UI = { icon: icon, condName: condName, condIcon: condIcon, pn: pn, fmt: fmt,
+  /* نوع بارش از کد هوا؛ اگر کد بارش نبود از دما حدس زده می‌شود */
+  function precipKind(code, temp) {
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86)
+      return { icon: 'snow', label: 'احتمال برف', short: 'برف' };
+    if (code >= 95) return { icon: 'thunder', label: 'احتمال رعدوبرق', short: 'رعدوبرق' };
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82))
+      return { icon: 'drop', label: 'احتمال باران', short: 'باران' };
+    if (temp != null && temp <= 1) return { icon: 'snow', label: 'احتمال برف', short: 'برف' };
+    return { icon: 'drop', label: 'احتمال باران', short: 'باران' };
+  }
+  /* ذرات زنده صحنه هوا دور آیکون اصلی */
+  function scene(cond) {
+    var n = cond === 'rain' || cond === 'drizzle' || cond === 'thunder' ? 14 :
+      cond === 'snow' ? 14 : cond === 'sun' || cond === 'cloudSun' ? 8 : 6, out = '';
+    for (var i = 0; i < n; i++) out += '<i style="--i:' + i + '"></i>';
+    return '<span class="wx-scene scene-' + cond + '" aria-hidden="true">' + out + '</span>';
+  }
+  global.UI = { precipKind: precipKind, scene: scene, icon: icon, condName: condName, condIcon: condIcon, pn: pn, fmt: fmt,
     esc: esc, dirName: dirName, uvLabel: uvLabel, aqiLabel: aqiLabel, confLabel: confLabel };
 })(typeof window !== 'undefined' ? window : globalThis);
