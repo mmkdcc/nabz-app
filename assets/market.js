@@ -460,7 +460,7 @@
     }
     return String(ts).replace(/\d/g, function (d) { return FA_D[d]; });
   }
-  var DISCLAIMER = '<br><small>⚠️ تحلیل آماریه، نه سود قطعی؛ تصمیم نهایی با خودته و حد ضرر رو از قبل مشخص کن.</small>';
+  var DISCLAIMER = '<br><small>⚠️ تحلیل آماریه، نه سود قطعی؛ حد ضرر رو از قبل مشخص کن.</small>';
 
   /* ---------- پاسخ‌ها ---------- */
   function assetAnalysis(data, id) {
@@ -474,34 +474,29 @@
   }
 
   function answerPrice(data, ids) {
-    var lines = ids.filter(function (id) { return data.live[id]; }).map(function (id) {
+    var shown = ids.filter(function (id) { return data.live[id]; });
+    var lines = shown.map(function (id) {
       var L = data.live[id], a = assetAnalysis(data, id);
       var s = '• ' + ASSETS[id].fa + ': ' + priceFa(id, L.price);
-      if (L.change != null) s += ' (' + faPct(L.change, 2) + ' امروز)';
-      if (a) s += '<br>&nbsp;&nbsp;هفته ' + faPct(a.c7) + ' · ماه ' + faPct(a.c30) +
-        ' · روند ' + a.trend + (a.rsi != null ? ' · RSI ' + fa(a.rsi) : '');
-      s += '<br>&nbsp;&nbsp;<small>منبع: ' + esc(L.source) +
-        (L.ts ? ' · ' + esc(tsFa(L.ts)) : '') + '</small>';
-      (L.checks || []).forEach(function (c) {
-        if (Math.abs(c.diffPct) > 2)
-          s += '<br>&nbsp;&nbsp;<small>⚠️ اختلاف منبع‌ها بالاست؛ میانه منبع‌ها را گرفتم.</small>';
-        if (Math.abs(c.diffPct) > 0.4)
-          s += '<br>&nbsp;&nbsp;<small>چک ' + esc(c.source) + ': ' + fa(c.price) +
-            ' (اختلاف ' + faPct(c.diffPct, 2) + ')</small>';
-      });
+      if (L.change != null) s += ' ' + faPct(L.change, 2);
+      if (a) s += ' <small>هفته ' + faPct(a.c7) + ' · ماه ' + faPct(a.c30) +
+        ' · ' + a.trend + '</small>';
+      if ((L.checks || []).some(function (c) { return Math.abs(c.diffPct) > 2; }))
+        s += ' <small>⚠️ اختلاف منبع‌ها بالاست؛ میانه رو گرفتم</small>';
       return s;
     });
-    if (!lines.length) return 'الان داده زنده این بخش در دسترس نیست؛ عدد ساختگی هم نمی‌سازم. چند دقیقه دیگه دوباره بپرس.';
+    if (!lines.length) return 'داده زنده الان در دسترس نیست؛ عدد ساختگی هم نمی‌سازم.';
     var extra = '';
-    if (data.derived.driver && ids.some(function (id) { return ['dollar','geram18','sekee','tether'].indexOf(id) >= 0; }))
-      extra += '<br>🧭 ' + data.derived.driver;
     if (data.derived.coinBubblePct != null && ids.indexOf('sekee') >= 0)
-      extra += '<br>🫧 حباب سکه: <b>' + fa(data.derived.coinBubblePct, 1) + '٪</b>';
-    if (data.derived.tetherPremiumPct != null && ids.indexOf('tether') >= 0)
-      extra += '<br>پرمیوم تتر نسبت به دلار: <b>' + faPct(data.derived.tetherPremiumPct, 2) + '</b>';
-    if (data.errors.length && ids.length > 3)
-      extra += '<br><small>بعضی منبع‌ها جواب ندادن و حذف شدن: ' + esc(data.errors.join('، ')) + '</small>';
-    return '📊 قیمت الان:<br>' + lines.join('<br>') + extra;
+      extra += '<br>🫧 حباب سکه: <b>' + fa(data.derived.coinBubblePct, 1) + '٪</b>' +
+        (data.derived.coinBubblePct > 10 ? ' ⚠️ بالاست؛ گرم ۱۸ امن‌تره' : '');
+    if (data.derived.tetherPremiumPct != null && ids.indexOf('tether') >= 0 &&
+        Math.abs(data.derived.tetherPremiumPct) > 1)
+      extra += '<br>پرمیوم تتر: <b>' + faPct(data.derived.tetherPremiumPct, 2) + '</b>';
+    var first = data.live[shown[0]];
+    var foot = first ? '<br><small>منبع: ' + esc(first.source) +
+      (first.ts ? ' · ' + esc(tsFa(first.ts)) : '') + '</small>' : '';
+    return lines.join('<br>') + extra + foot;
   }
 
   function answerForecast(data, id, horizon) {
@@ -510,24 +505,20 @@
       return 'برای پیش‌بینی ' + ASSETS[id].fa + ' تاریخچه کافی ندارم؛ عدد الکی نمی‌سازم.';
     var f = forecast(v, horizon);
     var name = ASSETS[id].fa, unit = ASSETS[id].unit;
-    var s = '🔮 پیش‌بینی ' + name + ' برای ' + horizonFa(horizon) + ':<br>' +
-      (data.live[id] ? 'الان: ' : 'آخرین قیمت تاریخی (داده زنده نیامد): ') +
-      priceFa(id, f.price) + ' · روند ' + f.trend +
-      (f.rsi != null ? ' · RSI ' + fa(f.rsi) : '') + '<br>' +
-      '• سناریوی میانی: <b>' + fa(f.median) + ' ' + unit + '</b> (' +
-      faPct((f.median / f.price - 1) * 100) + ')<br>' +
-      '• بازه محتمل ۸۰٪: <b>' + fa(f.lo80) + ' تا ' + fa(f.hi80) + ' ' + unit + '</b><br>' +
-      '• احتمال بالاتر از قیمت الان: <b>' + fa(f.pUp) + '٪</b> · اطمینان مدل: ' + fa(f.confidence) + '٪<br>' +
-      '• ' + (horizon > 90 ? 'کف شش ماه اخیر: ' : 'حمایت نزدیک: ') + fa(f.support) +
-      ' · مقاومت: ' + fa(f.resistance) + '<br>' +
-      'گذشته: هفته ' + faPct(f.change7) + ' · ماه ' + faPct(f.change30) +
-      ' · سه ماه ' + faPct(f.change90) + ' · یک سال ' + faPct(f.change365);
+    var s = '🔮 پیش‌بینی ' + name + ' · ' + horizonFa(horizon) + '<br>' +
+      (data.live[id] ? 'الان ' : 'آخرین قیمت تاریخی ') + priceFa(id, f.price) +
+      ' · روند ' + f.trend + '<br>' +
+      'سناریوی میانی: <b>' + fa(f.median) + ' ' + unit + '</b> (' +
+      faPct((f.median / f.price - 1) * 100) + ') · بازه محتمل ۸۰٪: <b>' +
+      fa(f.lo80) + ' تا ' + fa(f.hi80) + '</b><br>' +
+      'احتمال صعود <b>' + fa(f.pUp) + '٪</b> · اطمینان ' + fa(f.confidence) +
+      '٪ · حمایت ' + fa(f.support) + ' · مقاومت ' + fa(f.resistance) + '<br>' +
+      '<small>گذشته: هفته ' + faPct(f.change7) + ' · ماه ' + faPct(f.change30) +
+      ' · سال ' + faPct(f.change365) + '</small>';
     if (f.backtest && f.backtest.samples >= 8)
-      s += '<br><small>بک‌تست ' + horizonFa(Math.min(horizon, 90)) + ' روی ' +
-        fa(f.backtest.samples) + ' دوره گذشته: بازه ۸۰٪ در ' +
-        fa(f.backtest.coverage * 100) + '٪ موارد قیمت واقعی رو گرفته.</small>';
-    s += '<br>سطح ابطال: شکست حمایت ' + fa(f.support) + ' یعنی سناریوی صعودی باطله؛ بالای ' +
-      fa(f.resistance) + ' هم یعنی روند قوی‌تر از برآورد فعلیه.';
+      s += '<br><small>بک‌تست: بازه در ' + fa(f.backtest.coverage * 100) +
+        '٪ دوره‌های گذشته قیمت واقعی رو گرفته.</small>';
+    s += '<br><small>سطح ابطال: شکست حمایت ' + fa(f.support) + '.</small>';
     if (id === 'geram18' || id === 'sekee') {
       var cd = correlation(data.series.geram18 || [], data.series.dollar || []);
       var co = correlation(data.series.geram18 || [], data.series.ons || []);
@@ -544,35 +535,31 @@
     var fa7 = forecast(va, horizon), fb7 = forecast(vb, horizon);
     var rows = [[a, fa7], [b, fb7]].map(function (pair) {
       var id = pair[0], f = pair[1];
-      return '• ' + ASSETS[id].fa + ': الان ' + priceFa(id, f.price) + ' · روند ' + f.trend +
-        '<br>&nbsp;&nbsp;ماه گذشته ' + faPct(f.change30) + ' · یک سال ' + faPct(f.change365) +
-        ' · نوسان روزانه ' + fa(f.volDaily, 2) + '٪' +
+      return '• ' + ASSETS[id].fa + ': ' + priceFa(id, f.price) + ' · ' + f.trend +
+        ' · ماه ' + faPct(f.change30) + ' · نوسان ' + fa(f.volDaily, 2) + '٪' +
         '<br>&nbsp;&nbsp;' + horizonFa(horizon) + ': میانی ' + faPct((f.median / f.price - 1) * 100) +
-        ' · احتمال صعود ' + fa(f.pUp) + '٪';
+        ' · صعود ' + fa(f.pUp) + '٪';
     }).join('<br>');
     var corr = correlation(va, vb);
     var sameUnderlying = (a === 'dollar' && b === 'tether') || (a === 'tether' && b === 'dollar');
     var better = (fa7.median / fa7.price) > (fb7.median / fb7.price) ? a : b;
     var safer = fa7.volDaily < fb7.volDaily ? a : b;
-    return '⚖️ مقایسه ' + ASSETS[a].fa + ' و ' + ASSETS[b].fa + ' (افق ' + horizonFa(horizon) + '):<br>' + rows +
+    return '⚖️ مقایسه ' + ASSETS[a].fa + ' و ' + ASSETS[b].fa + ' (' + horizonFa(horizon) + ')<br>' + rows +
       (sameUnderlying ? '<br>تتر عملاً دلار دیجیتال است؛ کنار دلار تنوع نمی‌سازد و ملاک اصلی پرمیوم تتر است' +
         (data.derived.tetherPremiumPct != null ? ' (الان ' + faPct(data.derived.tetherPremiumPct, 2) + ').' : '.')
         : corr != null ? '<br>همبستگی هفتگی‌شون ' + fa(corr, 2) + ' هست؛ ' +
         (corr > 0.7 ? 'تقریباً با هم حرکت می‌کنن و تنوع زیادی نمی‌سازن.'
           : corr > 0.3 ? 'نیمه‌هم‌جهتن.'
           : 'کم‌همبستن و کنار هم سبد رو متعادل‌تر می‌کنن.') : '') +
-      '<br>جمع‌بندی آماری: بازده مورد انتظار ' + ASSETS[better].fa + ' بیشتره، ولی ' +
+      '<br><b>جمع‌بندی:</b> بازده ' + ASSETS[better].fa + ' بیشتره، ' +
       ASSETS[safer].fa + ' کم‌نوسان‌تره.' + DISCLAIMER;
   }
 
   function answerAdvice(data, ctx) {
     var amount = ctx.amount, horizon = ctx.horizon || 180, risk = ctx.risk || 'mid';
     if (!amount)
-      return 'حتماً، مشاورت می‌شم 🤝 اول اینا رو بگو تا دقیق پیشنهاد بدم:<br>' +
-        '۱) چقدر پول برای سرمایه‌گذاری داری؟ مثلاً «۲۰۰ میلیون»<br>' +
-        '۲) برای چه مدتی؟ مثلاً «شش ماه» یا «یک سال»<br>' +
-        '۳) ریسک‌پذیریت چقدره؟ کم، متوسط یا زیاد؟<br>' +
-        'می‌تونی یکجا بگی: «۲۰۰ میلیون دارم، یک سال، ریسک متوسط».';
+      return 'حتماً 🤝 یکجا بگو: چقدر پول، چه مدتی، ریسک کم/متوسط/زیاد؟<br>' +
+        'مثلاً: «۲۰۰ میلیون دارم، یک سال، ریسک متوسط».';
     var alloc = risk === 'low'
       ? { geram18: 45, dollar: 25, tether: 20, sekee: 0, btc: 0, cash: 10 }
       : risk === 'high'
@@ -606,15 +593,15 @@
         return ASSETS[id].fa + ' ' + faPct((f.median / f.price - 1) * 100) +
           ' (احتمال صعود ' + fa(f.pUp) + '٪)';
       }).join(' · ');
-    return '🧭 پیشنهاد سبد برای <b>' + fa(amount) + ' تومان</b>، افق ' + horizonFa(horizon) +
-      '، ریسک ' + (risk === 'low' ? 'کم' : risk === 'high' ? 'زیاد' : 'متوسط') + ':<br>' + lines +
+    return '🧭 پیشنهاد سبد <b>' + fa(amount) + ' تومان</b> · ' + horizonFa(horizon) +
+      ' · ریسک ' + (risk === 'low' ? 'کم' : risk === 'high' ? 'زیاد' : 'متوسط') + ':<br>' + lines +
       (amount < 5000000 ? '<br>مبلغت کمه؛ سبد شلوغ کارمزد و دردسرش بیشتر از سودشه، برای همین ساده‌اش کردم.' : '') +
       (Object.keys(data.live).length < 3 ? '<br>⚠️ داده زنده کامل نیامد؛ درصدها بر اساس آخرین داده موجود است و مقدار هر بخش را موقع خرید چک کن.' : '') +
-      '<br>چرا؟ تنوع بین طلا، ارز و کریپتو نوسان کل سبد رو کم می‌کنه و نقد بودن یعنی مجبور به فروش در کف نمی‌شی.' +
+      '' +
       (bubble != null && bubble > 10 ? '<br>🫧 حباب سکه ' + fa(bubble, 1) +
         '٪ بالاست؛ برای همین سکه رو حذف کردم و گرم ۱۸ رو بیشتر کردم.' : '') +
-      '<br>برآورد آماری ' + horizonFa(horizon) + ': ' + fc +
-      '<br>اجرا: پله‌ای بخر، نه یکجا؛ مثلاً در ۳ تا ۴ مرحله. برای هر بخش حد ضرر ذهنی بزار و اگه افق یا ریسکت عوض شد بگو تا سبد رو بازچینی کنم.' +
+      '<br><small>برآورد ' + horizonFa(horizon) + ': ' + fc + '</small>' +
+      '<br>پله‌ای بخر (۳ تا ۴ مرحله)، نه یکجا.' +
       DISCLAIMER;
   }
 
@@ -639,9 +626,8 @@
   function answerWhy(data, id) {
     var a = assetAnalysis(data, id);
     if (!a) return 'داده کافی ندارم.';
-    var s = '🧭 چرا ' + ASSETS[id].fa + ' اینجاست؟<br>' +
-      'روند ' + a.trend + ' · هفته ' + faPct(a.c7) + ' · ماه ' + faPct(a.c30) +
-      ' · سه ماه ' + faPct(a.c90) + ' · RSI ' + fa(a.rsi) + ' · نوسان روزانه ' + fa(a.vol, 2) + '٪';
+    var s = '🧭 ' + ASSETS[id].fa + ': روند ' + a.trend + ' · هفته ' + faPct(a.c7) +
+      ' · ماه ' + faPct(a.c30) + ' · RSI ' + fa(a.rsi);
     if (data.derived.driver && (id === 'geram18' || id === 'sekee' || id === 'dollar'))
       s += '<br>' + data.derived.driver;
     if (id === 'btc' || id === 'eth') {
@@ -658,33 +644,51 @@
         (data.derived.tetherPremiumPct > 1 ? 'یعنی تقاضای پناهگاه تتری بالاست.'
           : data.derived.tetherPremiumPct < -1 ? 'یعنی خروج از ریل کریپتو دیده می‌شه.'
           : 'یعنی بازار تتر و دلار تقریباً هم‌قیمت‌اند.');
-    return s + '<br><small>این خوانش از داده و تاریخچه است، نه خبر قطعی؛ خبر سیاسی می‌تونه روند رو یک‌شبه عوض کنه.</small>';
+    return s + '<br><small>خبر سیاسی می‌تونه روند رو یک‌شبه عوض کنه.</small>';
   }
 
   function answerHistory(data, id) {
     var a = assetAnalysis(data, id), v = data.series[id];
     if (!a) return 'تاریخچه کافی ندارم.';
-    return '🗂️ تاریخچه ' + ASSETS[id].fa + ' (' + fa(v.length) + ' روز داده):<br>' +
-      'الان ' + priceFa(id, v[v.length - 1]) + '<br>' +
-      '• هفته قبل: ' + fa(v[v.length - 8]) + ' (' + faPct(a.c7) + ')<br>' +
-      '• ماه قبل: ' + fa(v[v.length - 31]) + ' (' + faPct(a.c30) + ')<br>' +
-      '• سه ماه قبل: ' + fa(v[v.length - 91]) + ' (' + faPct(a.c90) + ')<br>' +
-      (v.length > 366 ? '• یک سال قبل: ' + fa(v[v.length - 366]) + ' (' + faPct(a.c365) + ')<br>' : '') +
-      'بیشترین افت یک‌سال اخیر: ' + faPct(a.dd) + ' · سقف ۳۰ روزه ' + fa(a.res) +
-      ' · کف ۳۰ روزه ' + fa(a.sup) + '<br>سقف کل داده: ' +
-      fa(Math.max.apply(null, v)) + ' · کف کل داده: ' + fa(Math.min.apply(null, v));
+    return '🗂️ تاریخچه ' + ASSETS[id].fa + ' · الان ' + priceFa(id, v[v.length - 1]) + '<br>' +
+      'هفته قبل ' + fa(v[v.length - 8]) + ' (' + faPct(a.c7) + ') · ماه قبل ' +
+      fa(v[v.length - 31]) + ' (' + faPct(a.c30) + ')' +
+      (v.length > 366 ? '<br>یک سال قبل ' + fa(v[v.length - 366]) + ' (' + faPct(a.c365) + ')' : '') +
+      '<br><small>بیشترین افت سال اخیر ' + faPct(a.dd) + ' · سقف ۳۰ روزه ' + fa(a.res) +
+      ' · کف ' + fa(a.sup) + '</small>';
   }
 
+  function marketMood(data) {
+    var d = assetAnalysis(data, 'dollar'), g = assetAnalysis(data, 'geram18');
+    if (!d && !g) return '';
+    var score = ((d ? d.c30 : 0) + (g ? g.c30 : 0)) / ((d ? 1 : 0) + (g ? 1 : 0));
+    return score > 3 ? '📈 حال‌وهوای بازار: صعودی'
+      : score < -3 ? '📉 حال‌وهوای بازار: نزولی' : '➖ حال‌وهوای بازار: خنثی';
+  }
   function answerOverview(data) {
     var ids = ['dollar', 'tether', 'geram18', 'sekee', 'ons', 'btc', 'eth'];
-    var s = answerPrice(data, ids);
-    if (data.fng) s += '<br>😨 ترس و طمع کریپتو: <b>' + fa(data.fng.value) + '</b> (' + esc(data.fng.label) + ')';
-    if (data.derived.coinBubblePct != null)
-      s += '<br>🫧 حباب سکه: <b>' + fa(data.derived.coinBubblePct, 1) + '٪</b>';
+    var mood = marketMood(data);
+    var s = (mood ? '<b>' + mood + '</b><br>' : '') + answerPrice(data, ids);
+    if (data.fng) s += '<br>😨 ترس و طمع: <b>' + fa(data.fng.value) + '</b> (' + esc(data.fng.label) + ')';
     var f = data.series.dollar ? forecast(data.series.dollar, 30) : null;
-    if (f) s += '<br>🔮 دلار ماه آینده: میانی <b>' + fa(f.median) + ' تومان</b>، بازه ' +
-      fa(f.lo80) + ' تا ' + fa(f.hi80) + '، احتمال صعود ' + fa(f.pUp) + '٪';
+    if (f) s += '<br>🔮 دلار ماه آینده: میانی <b>' + fa(f.median) + '</b> · بازه ' +
+      fa(f.lo80) + ' تا ' + fa(f.hi80) + ' · صعود ' + fa(f.pUp) + '٪';
     return s + DISCLAIMER;
+  }
+  /* کارت خلاصه فشرده برای باز شدن چت */
+  function summaryCard(data) {
+    var pick = ['dollar', 'geram18', 'btc'].filter(function (id) { return data.live[id]; });
+    if (!pick.length) return '';
+    var mood = marketMood(data);
+    var s = '<b>خلاصه بازار</b>' + (mood ? ' · ' + mood.replace(/^\S+ /, '') : '') + '<br>' +
+      pick.map(function (id) {
+        var L = data.live[id];
+        return ASSETS[id].fa + ' ' + priceFa(id, L.price) +
+          (L.change != null ? ' ' + faPct(L.change, 2) : '');
+      }).join('<br>');
+    if (data.derived.coinBubblePct != null && data.derived.coinBubblePct > 10)
+      s += '<br>⚠️ حباب سکه ' + fa(data.derived.coinBubblePct, 1) + '٪ بالاست';
+    return s;
   }
 
   /* ---------- مغز گفتگو: نیت + زمینه + فالوآپ ---------- */
@@ -758,7 +762,7 @@
       var out;
       switch (intent) {
         case 'greeting':
-          out = 'سلام 👋 من مشاور بازارتم؛ قیمت زنده، تاریخچه چندساله، پیش‌بینی هفتگی تا سالانه و سبد سرمایه‌گذاری. چی رو بررسی کنیم؟';
+          out = 'سلام 👋 من <b>مشاور بازارتم</b>؛ چی رو بررسی کنیم؟';
           break;
         case 'thanks': out = 'خواهش می‌کنم 🌿 باز هم سؤال داشتی بپرس.'; break;
         case 'unknown':
@@ -928,9 +932,11 @@
       document.body.classList.add('chat-open');
       if (!greeted) {
         greeted = true;
-        addMsg('سلام 👋 من <b>مشاور بازار</b>م؛ قیمت زنده و تاریخچه چندساله رو می‌خونم، ' +
-          'هفتگی تا سالانه پیش‌بینی آماری می‌دم و برای پولت سبد می‌چینم. چی رو بررسی کنیم؟', false);
-        ensureData();
+        addMsg('سلام 👋 من <b>مشاور بازارتم</b>؛ قیمت زنده، پیش‌بینی و سبد سرمایه‌گذاری. چی رو بررسی کنیم؟', false);
+        ensureData().then(function (data) {
+          var card = summaryCard(data);
+          if (card) addMsg(card, false);
+        }).catch(function () {});
       }
       setTimeout(function () { input.focus(); }, 250);
     }
@@ -954,7 +960,8 @@
   var api = { norm: norm, findAssets: findAssets, findHorizon: findHorizon,
     findAmount: findAmount, findRisk: findRisk, semPredict: semPredict,
     forecast: forecast, backtest: backtest, correlation: correlation,
-    createBrain: createBrain, buildData: buildData, loadData: loadData, initUI: initUI };
+    createBrain: createBrain, buildData: buildData, loadData: loadData, initUI: initUI,
+    summaryCard: summaryCard, marketMood: marketMood };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.MKT = api;
   if (typeof document !== 'undefined' && document.getElementById('marketFab')) initUI();
