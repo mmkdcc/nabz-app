@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=24">
+<link rel="stylesheet" href="assets/style.css?v=25">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -55,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=24"></script>
-<script src="assets/ui.js?v=24"></script>
-<script src="assets/settings.js?v=24"></script>
-<script src="assets/assistant.js?v=24"></script>
-<script src="assets/search.js?v=24"></script>
-<script src="assets/panel.js?v=24"></script>
+<script src="assets/engine.js?v=25"></script>
+<script src="assets/ui.js?v=25"></script>
+<script src="assets/settings.js?v=25"></script>
+<script src="assets/assistant.js?v=25"></script>
+<script src="assets/search.js?v=25"></script>
+<script src="assets/panel.js?v=25"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -123,7 +123,7 @@ async function load(silent,force){
   /* کش تازه (<۱۵ دقیقه): نمایش فوری بدون درخواست شبکه؛ رفرش دستی همیشه تازه می‌گیرد */
   if(!force&&!lastData){
     try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');
-      if(c&&c.raw&&Date.now()-c.t<15*60*1000){const d=WX.merge(c.raw);render(d,{});
+      if(c&&WX.cacheFresh(c.raw,c.t)){const d=WX.merge(c.raw);render(d,{});
         Promise.all([WX.fetchNowcast(CITY.lat,CITY.lon),WX.fetchAqi(CITY.lat,CITY.lon)])
           .then(([nc,aqi])=>{if(lastData===d)render(d,{nowcast:nc,aqi,keepScroll:true})});
         return true;}}catch(_){}
@@ -157,20 +157,20 @@ function render(data,opts){
   if(!opts.cachedAt)WXS.checkAlerts(data,window.__wxAqi).catch(()=>{});
   const cur=data.current,h=data.hourly,d=data.daily;
   
-  const nowIdx=Math.max(0,h.time.findIndex(t=>t.slice(0,13)>=(cur.time||'').slice(0,13)));
+  const nowIdx=Number.isFinite(data.nowHourIndex)?data.nowHourIndex:Math.max(0,h.time.findIndex(t=>t.slice(0,13)>=(cur.time||'').slice(0,13)));
   const today=d&&d.time[0];
   const confNow=WX.confidence(cur._tempSpread,cur._nModels||data.nModels,0);
-  const upd=new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});
+  const upd=hm(cur.time);
   const dateStr=new Date((cur.time||'').slice(0,10)+'T12:00:00Z');
   const dateLabel=isNaN(dateStr)?'':DNAMES[dateStr.getUTCDay()]+'، '+pn(dateStr.getUTCDate())+' '+MNAMES[dateStr.getUTCMonth()];
 
   /* ---------- hero ---------- */
   let html='<div class="hero">'+
     '<div class="hero-city">'+esc(CITY.n)+'</div>'+
-    '<div class="hero-date">'+dateLabel+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time">ساعت <bdi class="clk" id="heroClock" dir="ltr">'+hm(cur.time)+'</bdi></span>':'')+'</div>'+
+    '<div class="hero-date"><span id="heroDate">'+dateLabel+'</span>'+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time">ساعت <bdi class="clk" id="heroClock" dir="ltr">'+hm(cur.time)+'</bdi></span>':'')+'</div>'+
     '<div class="hero-main"><div class="hero-icon cond-'+UI.condIcon(cur.weather_code,cur.is_day)+'">'+UI.scene(UI.condIcon(cur.weather_code,cur.is_day))+UI.icon(UI.condIcon(cur.weather_code,cur.is_day))+'</div>'+
     '<div class="hero-temp num">'+fmtT(cur.temperature_2m)+'<sup>°</sup></div></div>'+
-    '<div class="hero-cond">'+UI.condName(cur.weather_code)+'</div>'+
+    '<div class="hero-cond">'+UI.condName(cur.weather_code,cur.is_day)+'</div>'+
     '<div class="hero-sub">احساس <b>'+fmtT(cur.apparent_temperature)+'°</b>'+
     (d?' • بیشینه <b>'+fmtT(d.temperature_2m_max[0])+'°</b> • کمینه <b>'+fmtT(d.temperature_2m_min[0])+'°</b>':'')+
     '</div>'+
@@ -441,7 +441,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=24').then(()=>load('assets/semantic.js?v=24'));
+  __semPromise=load('assets/semantic-model.js?v=25').then(()=>load('assets/semantic.js?v=25'));
   return __semPromise;
 }
 function askAssistant(q){
@@ -490,7 +490,7 @@ function wxToast(msg){let t=document.getElementById('wxToast');
 document.getElementById('shareBtn').addEventListener('click',async()=>{
   const cur=lastData&&lastData.current;
   const name=CITY.n.split('،')[0];
-  const text=cur?('هوای '+name+': '+UI.condName(cur.weather_code)+'، '+fmtT(cur.temperature_2m)+' درجه (احساس '+fmtT(cur.apparent_temperature)+'°)'):'پیش‌بینی دقیق آب‌وهوا';
+  const text=cur?('هوای '+name+': '+UI.condName(cur.weather_code,cur.is_day)+'، '+fmtT(cur.temperature_2m)+' درجه (احساس '+fmtT(cur.apparent_temperature)+'°)'):'پیش‌بینی دقیق آب‌وهوا';
   const payload={title:'آب‌وهوای '+name,text,url:location.href};
   if(navigator.share&&(!navigator.canShare||navigator.canShare(payload))){
     try{await navigator.share(payload);return;}catch(e){if(e&&e.name==='AbortError')return;}
@@ -543,13 +543,16 @@ document.addEventListener('keydown',e=>{
 })();
 
 load();
-/* ساعت شهر زنده می‌ماند؛ از اختلاف ساعت شهر با UTC حساب می‌شود */
-setInterval(()=>{
-  const el=document.getElementById('heroClock');
+/* ساعت و تاریخ شهر زنده می‌مانند؛ از لحظه واقعی + آفست شهر */
+function tickCityClock(){
+  const el=document.getElementById('heroClock'),de=document.getElementById('heroDate');
   if(!el||!lastData)return;
-  const off=(lastData.utcOffsetSeconds||0)*1000;
-  el.textContent=pn(new Date(Date.now()+off).toISOString().slice(11,16));
-},20000);
+  const iso=WX.localIsoFromEpoch(Date.now(),lastData.utcOffsetSeconds||0);
+  el.textContent=hm(iso);
+  if(de){const d=new Date(iso.slice(0,10)+'T12:00:00Z');
+    de.textContent=DNAMES[d.getUTCDay()]+'، '+pn(d.getUTCDate())+' '+MNAMES[d.getUTCMonth()];}
+}
+setInterval(tickCityClock,10000);
 /* برگشت به تب بعد از مدتی: اگر داده کهنه شده، بی‌صدا تازه شود */
 let __lastLoad=Date.now();
 const __origLoad=load;

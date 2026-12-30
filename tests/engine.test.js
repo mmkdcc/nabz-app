@@ -59,7 +59,8 @@ function fixture() {
   return { current, hourly, daily, utc_offset_seconds: 12600, timezone: 'Asia/Tehran' };
 }
 
-const data = WX.merge(fixture());
+const FIXED_NOW = Date.UTC(2026, 11, 29, 11, 0); // 14:30 Tehran
+const data = WX.merge(fixture(), { nowMs: FIXED_NOW });
 ok(data.nModels === 10, 'هر ۱۰ مدل شناسایی شدند');
 ok(data.hourly.temperature_2m.length === 168, '۱۶۸ ساعت ادغام شد');
 ok(near(data.current.temperature_2m, 13, 1.2), 'دمای فعلی وزن‌دار نزدیک مقدار واقعی: ' + data.current.temperature_2m.toFixed(2));
@@ -92,8 +93,10 @@ ok(WX.effW(ecmwf, 120) / WX.effW(ecmwf, 0) > WX.effW(grap, 120) / WX.effW(grap, 
 const single = WX.merge({
   current: { time: '2026-12-29T14:30', temperature_2m: 10, weather_code: 0, is_day: 1 },
   hourly: { time: ['2026-12-29T14:00'], temperature_2m: [10], weather_code: [0] },
-  daily: { time: ['2026-12-29'], temperature_2m_max: [14], temperature_2m_min: [4] }
-});
+  daily: { time: ['2026-12-29'], temperature_2m_max: [14], temperature_2m_min: [4],
+    sunrise: ['2026-12-29T07:05'], sunset: ['2026-12-29T17:12'] },
+  utc_offset_seconds: 12600, timezone: 'Asia/Tehran'
+}, { nowMs: FIXED_NOW });
 ok(single.current.temperature_2m === 10 && single.nModels === 1, 'fallback تک‌مدلی کار می‌کند');
 /* URL */
 const url = WX.forecastUrl(36.46, 52.86, WX.MODELS.map(m => m.id));
@@ -141,7 +144,7 @@ ok(url.includes('models=ecmwf_ifs025') && url.includes('timezone=auto'), 'URL د
   raw._members = WX.memberStats(memH);
   ok(raw._members && raw._members.n === 51, '۵۱ عضو آنسامبل خوانده شد');
   ok(Math.abs(raw._members.pop[33] - 80.4) < 1, 'احتمال بارش از سهم اعضا: ' + Math.round(raw._members.pop[33]));
-  const d2 = WX.merge(raw);
+  const d2 = WX.merge(raw, { nowMs: FIXED_NOW });
   ok(d2.ensMembers === 51 && d2.hourly._ensApplied, 'آنسامبل در ادغام ساعتی اعمال شد');
   ok(d2.hourly.temperature_2m[100] > 14, 'دمای ساعتی به میانگین آنسامبل کشیده شد: ' + d2.hourly.temperature_2m[100].toFixed(1));
   ok(d2.hourly.precipitation_probability[33] > 65, 'احتمال بارش ساعت بارانی با اعضا بالا رفت: ' + Math.round(d2.hourly.precipitation_probability[33]));

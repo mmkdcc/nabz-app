@@ -495,6 +495,128 @@
     return hourly;
   }
 
+  /* ---------- زمان شهر ----------
+     Open-Meteo با timezone=auto زمان‌های محلیِ بدون آفست می‌دهد و
+     utc_offset_seconds آفست همان شهر است. این زمان‌ها هرگز نباید با
+     Date.parse به‌عنوان ساعت دستگاه خوانده شوند؛ «الآن» همیشه از
+     لحظه واقعی + آفست شهر ساخته و current کهنه/اشتباه رد می‌شود. */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function localIsoFromEpoch(epochMs, offsetSeconds) {
+    var d = new Date(epochMs + (offsetSeconds || 0) * 1000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) +
+      'T' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+  function epochFromLocalIso(iso, offsetSeconds) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
+    if (!m) return NaN;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - (offsetSeconds || 0) * 1000;
+  }
+  function offsetFromTimezone(timezone, epochMs) {
+    if (!timezone || typeof Intl === 'undefined' || !Intl.DateTimeFormat) return 0;
+    try {
+      var parts = {};
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone, hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        .formatToParts(new Date(epochMs)).forEach(function (p) { parts[p.type] = p.value; });
+      var asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day,
+        +parts.hour % 24, +parts.minute, +parts.second);
+      return Math.round((asUtc - epochMs) / 1000);
+    } catch (e) { return 0; }
+  }
+  function resolveOffset(raw, epochMs) {
+    return raw && isFinite(raw.utc_offset_seconds)
+      ? raw.utc_offset_seconds
+      : offsetFromTimezone(raw && raw.timezone, epochMs);
+  }
+  function isDayLocal(iso, daily) {
+    var date = String(iso || '').slice(0, 10), hm = String(iso || '').slice(11, 16);
+    if (daily && Array.isArray(daily.time)) {
+      var di = daily.time.indexOf(date);
+      if (di >= 0 && daily.sunrise && daily.sunset && daily.sunrise[di] && daily.sunset[di])
+        return hm >= daily.sunrise[di].slice(11, 16) && hm < daily.sunset[di].slice(11, 16) ? 1 : 0;
+    }
+    var hr = +hm.slice(0, 2);
+    return hr >= 6 && hr < 19 ? 1 : 0;
+  }
+  function hourlyAt(hourly, epochMs, offsetSeconds) {
+    if (!hourly || !Array.isArray(hourly.time) || !hourly.time.length) return null;
+    var idx = -1;
+    for (var i = 0; i < hourly.time.length; i++) {
+      if (epochFromLocalIso(hourly.time[i], offsetSeconds) <= epochMs) idx = i;
+      else break;
+    }
+    if (idx < 0) idx = 0;
+    var next = Math.min(idx + 1, hourly.time.length - 1);
+    var t0 = epochFromLocalIso(hourly.time[idx], offsetSeconds);
+    var t1 = epochFromLocalIso(hourly.time[next], offsetSeconds);
+    var f = next > idx && t1 > t0 ? Math.max(0, Math.min(1, (epochMs - t0) / (t1 - t0))) : 0;
+    function num(v) {
+      var a = hourly[v] ? hourly[v][idx] : null, b = hourly[v] ? hourly[v][next] : null;
+      if (a == null) return b;
+      if (b == null) return a;
+      return a + (b - a) * f;
+    }
+    return { index: idx, temperature_2m: num('temperature_2m'),
+      apparent_temperature: num('apparent_temperature'),
+      relative_humidity_2m: num('relative_humidity_2m'),
+      precipitation: num('precipitation'),
+      weather_code: hourly.weather_code ? hourly.weather_code[idx] : null,
+      cloud_cover: num('cloud_cover'), pressure_msl: num('pressure_msl'),
+      wind_speed_10m: num('wind_speed_10m'),
+      wind_direction_10m: hourly.wind_direction_10m ? hourly.wind_direction_10m[idx] : null,
+      wind_gusts_10m: num('wind_gusts_10m'),
+      _tempSpread: hourly._tempSpread ? hourly._tempSpread[idx] : null,
+      _nModels: hourly._nModels ? hourly._nModels[idx] : null };
+  }
+  function normalizeCurrent(current, hourly, daily, epochMs, offsetSeconds) {
+    var cityNow = localIsoFromEpoch(epochMs, offsetSeconds);
+    var reportedMs = epochFromLocalIso(current && current.time, offsetSeconds);
+    var ageMin = isFinite(reportedMs) ? (epochMs - reportedMs) / 60000 : Infinity;
+    var stale = !(ageMin >= -30 && ageMin <= 60);
+    var out = current || {};
+    if (stale) {
+      var synth = hourlyAt(hourly, epochMs, offsetSeconds);
+      if (synth) {
+        var keepSpread = out._tempSpread, keepModels = out._nModels;
+        out = synth;
+        if (out._tempSpread == null) out._tempSpread = keepSpread;
+        if (out._nModels == null) out._nModels = keepModels;
+      }
+      out._repaired = true;
+      out._reportedTime = current && current.time;
+    }
+    out.time = cityNow;
+    out.is_day = isDayLocal(cityNow, daily);
+    if (out.precipitation != null && out.precipitation >= 0.2 &&
+        (out.weather_code == null || SEVERITY[out.weather_code] < 6))
+      out.weather_code = out.temperature_2m != null && out.temperature_2m <= 0.5 ? 71 :
+        (out.precipitation >= 2.5 ? 65 : out.precipitation >= 0.8 ? 63 : 61);
+    return { current: out, cityNow: cityNow, stale: stale, ageMin: ageMin };
+  }
+  function cacheFresh(raw, cachedAt, epochMs) {
+    epochMs = isFinite(epochMs) ? epochMs : Date.now();
+    if (!raw || !isFinite(cachedAt) || epochMs - cachedAt >= 15 * 60 * 1000) return false;
+    var reported = epochFromLocalIso(raw.current && raw.current.time, resolveOffset(raw, epochMs));
+    var age = epochMs - reported;
+    return isFinite(age) && age >= -30 * 60 * 1000 && age <= 60 * 60 * 1000;
+  }
+  function sliceFromToday(hourly, daily, cityNow) {
+    var today = cityNow.slice(0, 10), di = daily && daily.time ? daily.time.indexOf(today) : -1;
+    if (di > 0) {
+      Object.keys(daily).forEach(function (k) {
+        if (Array.isArray(daily[k])) daily[k] = daily[k].slice(di);
+      });
+    }
+    if (hourly && Array.isArray(hourly.time)) {
+      var hi = hourly.time.findIndex(function (t) { return t.slice(0, 10) >= today; });
+      if (hi > 0) Object.keys(hourly).forEach(function (k) {
+        if (Array.isArray(hourly[k])) hourly[k] = hourly[k].slice(hi);
+      });
+    }
+    return Math.max(0, di);
+  }
+
   function mergeCurrent(raw, models) {
     var cur = raw.current || {};
     var out = { time: cur.time };
@@ -579,11 +701,12 @@
   }
 
   /* raw پاسخ Open-Meteo → داده ادغام‌شده آماده نمایش */
-  function merge(raw) {
+  function merge(raw, options) {
     var models = MODELS;
-    var nowMs = raw.current && raw.current.time ? Date.parse(raw.current.time) : Date.now();
+    var nowMs = options && isFinite(options.nowMs) ? options.nowMs : Date.now();
+    var offsetSeconds = resolveOffset(raw, nowMs);
     function leadOfHourly(i) {
-      var t = Date.parse(raw.hourly.time[i]);
+      var t = epochFromLocalIso(raw.hourly.time[i], offsetSeconds);
       return isFinite(t) ? Math.max(0, (t - nowMs) / 3600000) : i;
     }
     function leadOfDaily(i) { return i * 24 + 12; }
@@ -592,15 +715,23 @@
     if (hourly) {
       blendPrecipProb(raw, hourly, models, leadOfHourly);
       applyEnsemble(hourly, raw, leadOfHourly);
-      applyMetNo(hourly, parseMetNo(raw._metno, raw.utc_offset_seconds), leadOfHourly);
+      applyMetNo(hourly, parseMetNo(raw._metno, offsetSeconds), leadOfHourly);
       applyBias(hourly, raw._calib, leadOfHourly);
     }
     var daily = reconcileDaily(hourly, mergeSection(raw.daily, DAILY, models, leadOfDaily));
+    var normalized = normalizeCurrent(mergeCurrent(raw, models), hourly, daily, nowMs, offsetSeconds);
+    sliceFromToday(hourly, daily, normalized.cityNow);
+    var nowHourIndex = hourly && Array.isArray(hourly.time)
+      ? hourly.time.findIndex(function (t) { return t.slice(0, 13) >= normalized.cityNow.slice(0, 13); })
+      : -1;
     var result = {
-      current: mergeCurrent(raw, models),
+      current: normalized.current,
+      cityNow: normalized.cityNow,
+      currentStale: normalized.stale,
+      nowHourIndex: nowHourIndex < 0 && hourly ? Math.max(0, hourly.time.length - 1) : Math.max(0, nowHourIndex),
       hourly: hourly,
       daily: daily,
-      utcOffsetSeconds: raw.utc_offset_seconds || 0,
+      utcOffsetSeconds: offsetSeconds,
       timezone: raw.timezone || '',
       nModels: countModels(raw) || 1,
       ensMembers: raw._members ? raw._members.n : 0,
@@ -759,7 +890,10 @@
     applyEnsemble: applyEnsemble, fetchNowcast: fetchNowcast, fetchAqi: fetchAqi,
     MEMBER_SYSTEMS: MEMBER_SYSTEMS, pooledMemberStats: pooledMemberStats,
     parseMetNo: parseMetNo, applyMetNo: applyMetNo, calibration: calibration,
-    applyBias: applyBias, fetchMetNo: fetchMetNo, fetchCalibration: fetchCalibration
+    applyBias: applyBias, fetchMetNo: fetchMetNo, fetchCalibration: fetchCalibration,
+    localIsoFromEpoch: localIsoFromEpoch, epochFromLocalIso: epochFromLocalIso,
+    resolveOffset: resolveOffset, isDayLocal: isDayLocal, normalizeCurrent: normalizeCurrent,
+    cacheFresh: cacheFresh
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.WX = api;
