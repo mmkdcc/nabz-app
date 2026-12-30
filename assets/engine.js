@@ -327,6 +327,22 @@
       var cld = ensMean('cloud_cover', ei, lead);
       if (cld && hourly.cloud_cover[i] != null)
         hourly.cloud_cover[i] = Math.max(0, Math.min(100, 0.7 * hourly.cloud_cover[i] + 0.3 * cld.mean));
+      /* بقیه متغیرها هم از آنسامبل سهم می‌گیرند، نه فقط دما و بارش */
+      [['apparent_temperature',0.35,null],['dew_point_2m',0.3,null],
+       ['relative_humidity_2m',0.3,[0,100]],['pressure_msl',0.3,null],
+       ['wind_gusts_10m',0.3,[0,null]],['visibility',0.25,[0,null]],
+       ['uv_index',0.25,[0,null]]].forEach(function (spec) {
+        var v = spec[0], wgt = spec[1], range = spec[2];
+        var em = ensMean(v, ei, lead);
+        if (em && hourly[v] && hourly[v][i] != null) {
+          var val = (1 - wgt) * hourly[v][i] + wgt * em.mean;
+          if (range) {
+            if (range[0] != null) val = Math.max(range[0], val);
+            if (range[1] != null) val = Math.min(range[1], val);
+          }
+          hourly[v][i] = val;
+        }
+      });
       if (mem && mi != null) {
         if (mem.windMean && mem.windMean[mi] != null && hourly.wind_speed_10m[i] != null)
           hourly.wind_speed_10m[i] = 0.75 * hourly.wind_speed_10m[i] + 0.25 * mem.windMean[mi];
@@ -498,6 +514,10 @@
         if (v === 'temperature_2m') { out._tempSpread = st.std; out._nModels = st.n; }
       }
     });
+    if (out.precipitation != null && out.precipitation >= 0.2 &&
+        (out.weather_code == null || SEVERITY[out.weather_code] < 6))
+      out.weather_code = out.temperature_2m != null && out.temperature_2m <= 0.5 ? 71 :
+        (out.precipitation >= 2.5 ? 65 : out.precipitation >= 0.8 ? 63 : 61);
     return out;
   }
 
@@ -533,8 +553,13 @@
         var precipTotal = daily.precipitation_sum[di] || 0;
         if (precipTotal >= 0.5) {
           var wet = codes.filter(function (c) { return SEVERITY[c] >= 6; });
-          if (wet.length) daily.weather_code[di] =
-            wet.sort(function (a, b) { return SEVERITY[b] - SEVERITY[a]; })[0];
+          if (wet.length) {
+            var wf = {};
+            wet.forEach(function (c) { wf[c] = (wf[c] || 0) + 1; });
+            daily.weather_code[di] = +Object.keys(wf).sort(function (a, b) {
+              return wf[b] - wf[a] || SEVERITY[b] - SEVERITY[a];
+            })[0];
+          }
         } else {
           var freq = {};
           codes.forEach(function (c) { freq[c] = (freq[c] || 0) + 1; });
@@ -618,6 +643,10 @@
       '&timezone=auto&forecast_days=7';
     var means = fetchJson(base + '&hourly=temperature_2m,temperature_2m_spread,precipitation,wind_speed_10m,cloud_cover&models=' +
       ENS.map(function (m) { return m.id; }).join(','), 15000).catch(function () { return null; });
+    /* متغیرهای تکمیلی جدا درخواست می‌شوند تا اگر مدلی یکی را نداشت،
+       درخواست اصلی آنسامبل از دست نرود */
+    var extra = fetchJson(base + '&hourly=apparent_temperature,dew_point_2m,relative_humidity_2m,pressure_msl,wind_gusts_10m,visibility,uv_index&models=' +
+      ENS.map(function (m) { return m.id; }).join(','), 15000).catch(function () { return null; });
     var memberBase = 'https://ensemble-api.open-meteo.com/v1/ensemble?latitude=' + lat + '&longitude=' + lon +
       '&timezone=auto&forecast_days=4&hourly=temperature_2m,precipitation,wind_speed_10m,cloud_cover,relative_humidity_2m&models=';
     var members = Promise.all(MEMBER_SYSTEMS.map(function (sys) {
@@ -628,7 +657,12 @@
       return pooledMemberStats(systems) ||
         memberStats((systems.filter(Boolean)[0] || {}).hourly);
     }).catch(function () { return null; });
-    return Promise.all([means, members]).then(function (r) {
+    return Promise.all([means, members, extra]).then(function (r) {
+      if (r[0] && r[0].hourly && r[2] && r[2].hourly &&
+          JSON.stringify(r[0].hourly.time) === JSON.stringify(r[2].hourly.time))
+        Object.keys(r[2].hourly).forEach(function (k) {
+          if (k !== 'time') r[0].hourly[k] = r[2].hourly[k];
+        });
       return { ens: r[0], members: r[1] };
     });
   }
@@ -679,12 +713,21 @@
         throw e;
       });
     };
-    return Promise.all([attempt(0), ensP, metP, calP]).then(function (r) {
-      if (r[1].ens) r[0]._ens = r[1].ens;
-      if (r[1].members) r[0]._members = r[1].members;
-      if (r[2]) r[0]._metno = r[2];
-      if (r[3]) r[0]._calib = r[3];
-      return r[0];
+    function deadline(p, ms) {
+      return Promise.race([p, new Promise(function (res) {
+        setTimeout(function () { res(null); }, ms);
+      })]);
+    }
+    return attempt(0).then(function (main) {
+      /* داده تکمیلی دقت را بالا می‌برد ولی نباید صفحه را معطل کند */
+      return Promise.all([deadline(ensP, 9000), deadline(metP, 5000),
+        deadline(calP, 5000)]).then(function (r) {
+        if (r[0] && r[0].ens) main._ens = r[0].ens;
+        if (r[0] && r[0].members) main._members = r[0].members;
+        if (r[1]) main._metno = r[1];
+        if (r[2]) main._calib = r[2];
+        return main;
+      });
     });
   }
 

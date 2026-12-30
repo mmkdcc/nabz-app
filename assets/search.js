@@ -190,7 +190,8 @@
     {n:"بابل",lat:36.5513,lon:52.6784},{n:"آمل",lat:36.4696,lon:52.3507}
   ];
   function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-  function norm(s){return String(s).replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/ة/g,"ه").replace(/\u200c/g," ").replace(/\s+/g," ").trim();}
+  function norm(s){return String(s).replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ی").replace(/[آأإ]/g,"ا").replace(/[ً-ٰٟ]/g,"").replace(/ـ/g,"").replace(/\u200c/g," ").replace(/\s+/g," ").trim();}
+  function compact(s){return norm(s).replace(/ /g,"");}
 
   /* ---------- پین شهر ---------- */
   function pins(){
@@ -230,9 +231,10 @@
   /* ---------- جستجو ---------- */
   function localSearch(q){
     var nq = norm(q);
+    var cq = compact(q);
     return IRAN_CITIES.filter(function(c){
-      var nn=norm(c.n), np=norm(c.p);
-      return nn.indexOf(nq)===0 || nn.indexOf(" "+nq)>-1 ||
+      var nn=norm(c.n), np=norm(c.p), cn=compact(c.n);
+      return nn.indexOf(nq)===0 || nn.indexOf(" "+nq)>-1 || cn.indexOf(cq)===0 ||
         (nq.length>=3 && nn.indexOf(nq)>-1) || (q.length>=3 && np.indexOf(nq)===0);
     }).slice(0,12).map(function(c){return {name:c.n,sub:c.p+"، ایران",lat:c.lat,lon:c.lon};});
   }
@@ -258,8 +260,12 @@
           var api=(d.results||[]).map(function(c){return {name:c.name,lat:c.latitude,lon:c.longitude,
             sub:[c.admin1,c.country].filter(Boolean).join("، ")};});
           if(api.length){
-            var seen={}; local.forEach(function(c){seen[norm(c.name)]=1;});
-            render(local.concat(api.filter(function(a){return !seen[norm(a.name)];})),q);
+            var seen={};
+            local.forEach(function(c){seen[compact(c.name)+'|'+c.lat.toFixed(1)+'|'+c.lon.toFixed(1)]=1;});
+            render(local.concat(api.filter(function(a){
+              var k=compact(a.name)+'|'+a.lat.toFixed(1)+'|'+a.lon.toFixed(1);
+              if(seen[k])return false; seen[k]=1; return true;
+            })),q);
           } else if(!local.length) render([],q);
       }
     function search(q){
@@ -280,7 +286,7 @@
       if(clearBtn) clearBtn.style.display=v?'block':'none';
       if(opts.onQuery) opts.onQuery(v);
       clearTimeout(timer);
-      if(v.length<2){ resEl.innerHTML=''; return; }
+      if(v.length<2){ lastQ=''; if(ctrl)ctrl.abort(); resEl.innerHTML=''; return; }
       var loc=localSearch(v); if(loc.length) render(loc,v);
       timer=setTimeout(function(){lastQ=v;search(v);},250);
     });
@@ -293,6 +299,7 @@
       if(opts.onPinChange) opts.onPinChange();
     });
     if(clearBtn) clearBtn.addEventListener('click',function(){
+      clearTimeout(timer); lastQ=''; if(ctrl)ctrl.abort();
       qEl.value=''; clearBtn.style.display='none'; resEl.innerHTML='';
       if(opts.onQuery) opts.onQuery('');
       qEl.focus();

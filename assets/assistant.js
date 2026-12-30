@@ -150,7 +150,9 @@
 
   /* ---------- لایه ۳: قصد با امتیاز ---------- */
   var TOPICS = [
-    ['clothes', 10, /چه بپوشم|لباس|پوشش|چتر ببرم|بارانی ببرم|wear|clothes/],
+    ['clothes', 10, /چه بپوشم|لباس|پوشش لباس|چتر ببرم|چتر لازم|چتر بردارم|بارانی ببرم|wear|clothes/],
+    ['cloud', 9, /پوشش ابر|ابری است|آسمان صاف|cloud cover/],
+    ['carwash', 9, /ماشین.*بشورم|شستن ماشین|کارواش|car wash/],
     ['bestday', 10, /بهترین روز|کدام روز.*بهتر|best day/],
     ['extreme', 9, /سردترین|گرم‌ترین|گرمترین|coldest|warmest|hottest/],
     ['farm', 9, /کشاورزی|باغ|آبیاری|محصول|سمپاشی|کود|گلخانه|مزرعه/],
@@ -165,7 +167,7 @@
     ['fog', 9, /(^| )مه( |$)|مه‌آلود|دید افقی|visibility|fog/],
     ['pressure', 9, /فشار هوا|pressure/],
     ['uv', 9, /\buv\b|فرابنفش|ضدآفتاب|آفتاب‌سوخت/],
-    ['humidity', 8, /رطوبت|شرجی|humidity/],
+    ['humidity', 8, /رطوبت|شرجی|نقطه شبنم|humidity|dew/],
     ['feels', 8, /دمای احساسی|احساس می‌شود|حس می‌شود|feels/],
     ['outside', 8, /بیرون|پیاده|ورزش|دویدن|دوچرخه|پیک‌نیک|پیک نیک|run|walk|outside|picnic/],
     ['wind', 8, /باد|طوفان|wind|storm/],
@@ -193,7 +195,7 @@
    * مطمئن نیست، قصد را از روی معنا حدس می‌زند؛ قانون قوی همیشه برنده است. */
   var MODEL_TOPICS = { rain: 1, clothes: 1, temp: 1, wind: 1, humidity: 1,
     feels: 1, uv: 1, aqi: 1, sun: 1, frost: 1, fog: 1, pressure: 1,
-    outside: 1, farm: 1, fish: 1, photo: 1, swim: 1, camp: 1, trip: 1,
+    outside: 1, cloud: 1, carwash: 1, farm: 1, fish: 1, photo: 1, swim: 1, camp: 1, trip: 1,
     bestday: 1, extreme: 1, nexthours: 1, weather: 1 };
   function modelGuess(question) {
     try {
@@ -475,7 +477,7 @@
       var code = h.weather_code[f < 0.5 ? i : i + 1];
       var clock = pn(new Date(targetMs).toISOString().slice(11, 16));
       var diff = temp != null && cur.temperature_2m != null ? temp - cur.temperature_2m : null;
-      return label + ' (ساعت ' + clock + ') در ' + city + ': ' + condName(code) +
+      return label + (/ساعت [۰-۹]/.test(label) ? '' : ' (ساعت ' + clock + ')') + ' در ' + city + ': ' + condName(code) +
         '، دما ' + fmt(temp) + ' درجه' +
         (feels != null ? ' (احساس ' + fmt(feels) + ' درجه)' : '') +
         (pop != null ? '، احتمال بارش ' + fmt(pop) + '٪' : '') +
@@ -612,9 +614,20 @@
       return ack + C.precipAnswer(off, state.snow, f.focus);
 
     switch (topic) {
-      case 'rain':
+      case 'rain': {
+        if (/رعد|برق|thunder/.test(q)) {
+          var tl = state.dayExplicit || off > 0 ? C.dayIdx(off) : C.idxs(24);
+          var th = tl.filter(function (i) { return h.weather_code[i] >= 95; });
+          if (!th.length)
+            return ack + 'رعدوبرقی ' + (state.dayExplicit || off > 0 ? C.dayName(off) : 'در ۲۴ ساعت آینده') +
+              ' در ' + city + ' پیش‌بینی نمی‌شه. ' + C.precipAnswer(off, false);
+          return ack + 'بله، رعدوبرق ' + (state.dayExplicit || off > 0 ? C.dayName(off) + ' ' : '') +
+            'از حدود ساعت ' + C.hh(th[0]) + ' تا ' + C.hhEnd(th[th.length - 1]) +
+            ' پیش‌بینی می‌شه؛ در فضای باز احتیاط کن.';
+        }
         if (state.period) return ack + C.periodAnswer(off, state.period);
         return ack + C.precipAnswer(off, state.snow, f.focus);
+      }
       case 'clothes': {
         var di = C.dayIdx(off);
         var feels = off === 0 && !state.dayExplicit ? cur.apparent_temperature
@@ -631,6 +644,18 @@
         return ack + ca;
       }
       case 'temp': {
+        if (/کی.*(گرم‌تر|سردتر)|چه وقت.*(گرم|سرد)/.test(q)) {
+          var warmer = /گرم/.test(q);
+          var hit = C.idxs(48).find(function (i) {
+            return warmer ? h.temperature_2m[i] >= cur.temperature_2m + 2
+                          : h.temperature_2m[i] <= cur.temperature_2m - 2;
+          });
+          return ack + (hit != null
+            ? 'از حدود ساعت ' + C.hh(hit) + ' دما به ' + fmt(h.temperature_2m[hit]) + ' درجه می‌رسد؛ ' +
+              'یعنی ' + fmt(Math.abs(h.temperature_2m[hit] - cur.temperature_2m)) + ' درجه ' +
+              (warmer ? 'گرم‌تر' : 'سردتر') + ' از الآن.'
+            : 'در ۴۸ ساعت آینده تغییر دمایی چشمگیری (بیش از ۲ درجه) پیش‌بینی نمی‌شه.');
+        }
         if (f.now || (!state.dayExplicit && !state.period))
           return ack + 'دما الآن در ' + city + ' ' + fmt(cur.temperature_2m) + ' درجه است' +
             ' (احساس ' + fmt(cur.apparent_temperature) + ' درجه) و ' + condName(cur.weather_code) + '.';
@@ -642,6 +667,17 @@
       }
       case 'extreme': {
         var cold = /سردترین|coldest/.test(q) || !/گرم/.test(q);
+        if (d && (f.week || /روز هفته|کدام روز|چه روزی|شب هفته/.test(q))) {
+          var bi2 = 0;
+          d.time.forEach(function (_, j) {
+            var v = cold ? d.temperature_2m_min[j] : d.temperature_2m_max[j];
+            var bv = cold ? d.temperature_2m_min[bi2] : d.temperature_2m_max[bi2];
+            if (cold ? v < bv : v > bv) bi2 = j;
+          });
+          return ack + (cold ? 'سردترین' : 'گرم‌ترین') + ' روز هفته ' + C.dayName(bi2) + ' است: ' +
+            condName(d.weather_code[bi2]) + '، دما ' + fmt(d.temperature_2m_min[bi2]) + ' تا ' +
+            fmt(d.temperature_2m_max[bi2]) + ' درجه.';
+        }
         var list = state.dayExplicit ? C.dayIdx(off) : C.idxs(24);
         if (!list.length) list = C.idxs(24);
         var best = list[0];
@@ -654,6 +690,14 @@
           ' با دمای ' + fmt(h.temperature_2m[best]) + ' درجه است.';
       }
       case 'wind': {
+        var wdir = cur.wind_direction_10m != null ? cur.wind_direction_10m :
+            (h.wind_direction_10m ? h.wind_direction_10m[C.start] : null);
+        if (/جهت|از کجا|از سمت|سمت باد/.test(q) && wdir != null) {
+          var dirs = ['شمالی','شمال‌شرقی','شرقی','جنوب‌شرقی','جنوبی','جنوب‌غربی','غربی','شمال‌غربی'];
+          var dn = dirs[Math.round((((wdir % 360) + 360) % 360) / 45) % 8];
+          return ack + 'باد الآن از سمت ' + dn + ' می‌وزه؛ سرعتش ' + fmt(cur.wind_speed_10m) +
+            ' کیلومتر بر ساعت' + (cur.wind_gusts_10m != null ? ' و تندبادش ' + fmt(cur.wind_gusts_10m) + ' است.' : ' است.');
+        }
         var wl = state.dayExplicit ? C.dayIdx(off) : C.idxs(24);
         if (!wl.length) wl = C.idxs(24);
         var wBest = wl[0];
@@ -676,7 +720,13 @@
           ' درجه و احتمال بارش ' + fmt(d.precipitation_probability_max[bi] || 0) + '٪.';
       }
       case 'outside': case 'fish': case 'photo': case 'swim': case 'camp': {
-        var base = state.dayExplicit ? C.dayIdx(off) : C.idxs(24);
+        var base = state.period ? C.dayIdx(off).filter(function (i) {
+          var hr2 = +h.time[i].slice(11, 13);
+          var want2 = state.period === 'night' ? [21,22,23,0,1,2,3] :
+            state.period === 'morning' ? [6,7,8,9,10] :
+            state.period === 'noon' ? [11,12,13,14] : [15,16,17,18,19,20];
+          return want2.indexOf(hr2) >= 0 && (off > 0 || i >= C.start);
+        }) : state.dayExplicit ? C.dayIdx(off) : C.idxs(24);
         var good = base.filter(function (i) {
           var hr = +h.time[i].slice(11, 13);
           return hr >= 6 && hr <= 21 && (h.precipitation_probability[i] || 0) < 25 &&
@@ -684,7 +734,7 @@
         });
         var act = { outside: 'بیرون رفتن', fish: 'ماهیگیری', photo: 'عکاسی', swim: 'شنا و ساحل', camp: 'کمپ' }[topic];
         if (!good.length)
-          return ack + 'برای ' + act + ' ' + (state.dayExplicit ? C.dayName(off) : 'در ۲۴ ساعت آینده') +
+          return ack + 'برای ' + act + ' ' + (state.period ? C.periodLabel(off, state.period) : state.dayExplicit ? C.dayName(off) : 'در ۲۴ ساعت آینده') +
             ' بازه ایده‌آلی نیست؛ ' + C.precipAnswer(off, false).replace(/^بارش/, 'بارش آن بازه');
         /* پیوسته‌ترین بازه خوب، نه کل پراکنده روز */
         var runs = [], run = [good[0]];
@@ -694,7 +744,7 @@
         });
         runs.push(run);
         var longest = runs.sort(function (x, y) { return y.length - x.length; })[0];
-        return ack + 'بهترین بازه برای ' + act + ' ' + (state.dayExplicit ? C.dayName(off) + ' ' : '') +
+        return ack + 'بهترین بازه برای ' + act + ' ' + (state.period ? C.periodLabel(off, state.period) + ' ' : state.dayExplicit ? C.dayName(off) + ' ' : '') +
           'ساعت ' + C.hh(longest[0]) + ' تا ' + C.hhEnd(longest[longest.length - 1]) + ' است؛ دما حدود ' +
           fmt(h.temperature_2m[longest[0]]) + ' تا ' + fmt(h.temperature_2m[longest[longest.length - 1]]) +
           ' درجه و احتمال بارش پایین است.' +
@@ -710,11 +760,50 @@
         if (d) return ack + C.dayName(off) + ' طلوع ساعت ' + pn((d.sunrise[off] || '').slice(11, 16)) +
           ' و غروب ساعت ' + pn((d.sunset[off] || '').slice(11, 16)) + ' است.';
         break;
-      case 'humidity':
+      case 'humidity': {
+        if (state.dayExplicit || off > 0 || state.period) {
+          var hl = state.period ? C.dayIdx(off).filter(function (i) {
+            var hr3 = +h.time[i].slice(11, 13);
+            return state.period === 'morning' ? hr3 >= 6 && hr3 <= 10 :
+              state.period === 'noon' ? hr3 >= 11 && hr3 <= 14 :
+              state.period === 'evening' ? hr3 >= 15 && hr3 <= 20 : hr3 >= 21 || hr3 <= 3;
+          }) : C.dayIdx(off);
+          if (hl.length) {
+            var hums = hl.map(function (i) { return h.relative_humidity_2m[i]; }).filter(function (v) { return v != null; });
+            var dews = hl.map(function (i) { return h.dew_point_2m ? h.dew_point_2m[i] : null; }).filter(function (v) { return v != null; });
+            var avg = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+            return ack + 'رطوبت ' + (state.period ? C.periodLabel(off, state.period) : C.dayName(off)) +
+              ' در ' + city + ' به‌طور میانگین ' + fmt(avg(hums)) + '٪ است (بین ' +
+              fmt(Math.min.apply(null, hums)) + ' تا ' + fmt(Math.max.apply(null, hums)) + '٪)' +
+              (dews.length ? ' و نقطه شبنم حدود ' + fmt(avg(dews)) + ' درجه' : '') + '.';
+          }
+        }
+        var dewNow = cur.dew_point_2m != null ? cur.dew_point_2m :
+          (h.dew_point_2m ? h.dew_point_2m[C.start] : null);
         return ack + 'رطوبت الآن ' + fmt(cur.relative_humidity_2m) + '٪ است' +
-          (cur.dew_point_2m != null ? ' و نقطه شبنم ' + fmt(cur.dew_point_2m) + ' درجه' : '') + '؛ ' +
+          (dewNow != null ? ' و نقطه شبنم ' + fmt(dewNow) + ' درجه' : '') + '؛ ' +
           (cur.relative_humidity_2m >= 75 ? 'هوا شرجی حس می‌شه.' :
            cur.relative_humidity_2m <= 35 ? 'هوا خشکه؛ آب کافی بخور.' : 'در محدوده راحتی است.');
+      }
+      case 'cloud': {
+        var cc = state.dayExplicit || off > 0 ? null : cur.cloud_cover;
+        if (cc == null && h.cloud_cover) {
+          var cl = C.dayIdx(off).map(function (i) { return h.cloud_cover[i]; }).filter(function (v) { return v != null; });
+          if (cl.length) cc = cl.reduce(function (x, y) { return x + y; }, 0) / cl.length;
+        }
+        return ack + 'پوشش ابر ' + (state.dayExplicit || off > 0 ? C.dayName(off) + ' به‌طور میانگین ' : 'الآن ') +
+          fmt(cc) + '٪ است؛ ' + (cc >= 80 ? 'آسمان تقریباً کاملاً ابری است.' :
+          cc >= 45 ? 'آسمان نیمه‌ابری است.' : cc >= 15 ? 'ابرها پراکنده‌اند.' : 'آسمان تقریباً صاف است.');
+      }
+      case 'carwash': {
+        var cw = C.idxs(48);
+        var cwPop = Math.max.apply(null, cw.map(function (i) { return h.precipitation_probability[i] || 0; }).concat([0]));
+        var cwSum = cw.reduce(function (x, i) { return x + (h.precipitation[i] || 0); }, 0);
+        return ack + (cwPop >= 40 || cwSum >= 0.5
+          ? 'بهتره ماشین رو فعلاً نشوری؛ در ۴۸ ساعت آینده احتمال بارش تا ' + fmt(cwPop) +
+            '٪ و مجموع بارش حدود ' + fmt(cwSum, 1) + ' میلی‌متر پیش‌بینی می‌شه.'
+          : 'آره، بشور؛ در ۴۸ ساعت آینده بارش قابل توجهی نیست (بیشترین احتمال ' + fmt(cwPop) + '٪).');
+      }
       case 'frost': {
         if (!d) break;
         var coldDay = -1;
@@ -727,12 +816,16 @@
       }
       case 'fog': {
         var vis = h.visibility ? h.visibility[C.start] : null;
-        return ack + (vis != null ? 'دید افقی الآن حدود ' + fmt(vis / 1000, 1) + ' کیلومتر است' +
-          (vis < 1000 ? '؛ مه غلیظ است، در رانندگی خیلی احتیاط کن.' : '.') :
+        var foggy = cur.weather_code === 45 || cur.weather_code === 48 || (vis != null && vis < 1000);
+        return ack + (vis != null ? (foggy ? 'بله، مه هست؛ ' : 'نه، مه نیست؛ ') +
+          'دید افقی الآن حدود ' + fmt(vis / 1000, 1) + ' کیلومتر است' +
+          (vis < 1000 ? ' و در رانندگی باید خیلی احتیاط کنی.' : '.') :
           'داده دید افقی در این لحظه در دسترس نیست.');
       }
       case 'pressure': {
-        var pr = h.surface_pressure ? h.surface_pressure[C.start] : null;
+        var pr = cur.pressure_msl != null ? cur.pressure_msl :
+          (h.pressure_msl ? h.pressure_msl[C.start] :
+          (h.surface_pressure ? h.surface_pressure[C.start] : null));
         return ack + (pr != null ? 'فشار هوا الآن حدود ' + fmt(pr) + ' هکتوپاسکال است.' :
           'داده فشار در این لحظه در دسترس نیست.');
       }
@@ -845,7 +938,7 @@
           var i = from + k * 2;
           hours.push({ time: pn(h.time[i].slice(11, 16)), temp: h.temperature_2m[i],
             pop: h.precipitation_probability[i], code: h.weather_code[i],
-            hour: +h.time[i].slice(11, 13) });
+            hour: +h.time[i].slice(11, 13), date: h.time[i].slice(0, 10) });
         }
         if (hours.length < 3) hours = null;
       }

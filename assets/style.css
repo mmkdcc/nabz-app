@@ -2,16 +2,16 @@
 :root{
   --bg:#eef3f8; --bg2:#e4ecf4; --card:#ffffff; --card2:#f2f7fc;
   --line:rgba(20,45,75,.09); --line2:rgba(20,45,75,.17);
-  --text:#14202e; --muted:#4c6076; --faint:#7c90a6;
+  --text:#14202e; --muted:#43586e; --faint:#5d7288;
   --accent:#0e7fa8; --warm:#d98a16; --rain:#2273c4; --good:#178a4c; --bad:#d64545;
-  --soft:rgba(20,45,75,.045); --track:rgba(20,45,75,.1);
+  --soft:rgba(20,45,75,.045); --track:rgba(20,45,75,.1); --on-accent:#ffffff;
   --topbar:rgba(238,243,248,.82); --shadow:0 10px 34px rgba(25,60,100,.09);
   --r:18px; --max:1060px;
 }
 :root[data-theme="dark"]{
   --bg:#141a24; --bg2:#1a222f; --card:#1d2634; --card2:#232f42;
   --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
-  --text:#f2f6fb; --muted:#a9b8ca; --faint:#7e90a8;
+  --text:#f2f6fb; --muted:#b3c2d4; --faint:#93a7bd; --on-accent:#0b2233;
   --accent:#5ec8e6; --warm:#f5b95f; --rain:#6db3ec; --good:#4ade80; --bad:#f87171;
   --soft:rgba(255,255,255,.04); --track:rgba(255,255,255,.09);
   --topbar:rgba(20,26,36,.8); --shadow:0 10px 34px rgba(0,0,0,.32);
@@ -181,7 +181,7 @@ section:nth-of-type(4){animation-delay:.15s}
 .errbox h2{color:var(--text);font-size:1.05rem;margin-bottom:8px}
 .btn{
   display:inline-flex;align-items:center;gap:7px;margin-top:18px;
-  background:var(--accent);color:#fff;border:none;border-radius:999px;
+  background:var(--accent);color:var(--on-accent);border:none;border-radius:999px;
   padding:10px 22px;font-size:.85rem;font-weight:800;transition:transform .15s,opacity .2s;
 }
 .btn:hover{opacity:.9}.btn:active{transform:scale(.96)}
@@ -377,7 +377,7 @@ section:nth-of-type(4){animation-delay:.15s}
 .seg{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg-btn{border:none;background:none;color:var(--muted);font-size:.74rem;font-weight:700;
   padding:6px 13px;border-radius:999px;transition:background .2s,color .2s}
-.seg-btn.on{background:var(--accent);color:#fff}
+.seg-btn.on{background:var(--accent);color:var(--on-accent)}
 .switch{width:50px;height:29px;border-radius:999px;border:1px solid var(--line2);
   background:var(--track);position:relative;flex-shrink:0;transition:background .2s}
 .switch i{position:absolute;top:2px;inset-inline-start:2px;width:23px;height:23px;border-radius:50%;
