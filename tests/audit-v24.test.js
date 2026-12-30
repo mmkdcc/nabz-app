@@ -86,9 +86,9 @@ ok(search.includes('function compact'), 'compact Persian matching');
 ok(widget.includes('Number.isFinite(x)?x:fb'), 'widget lat/lon zero safe');
 ok(widget.includes("saved.tempUnit"), 'widget uses saved unit');
 ok(widget.includes('داده ذخیره‌شده'), 'widget offline cache');
-ok(sw.includes('weather-shell-v29') && sw.includes("assets/engine.js?v=29"),
+ok(sw.includes('weather-shell-v30') && sw.includes("assets/engine.js?v=30"),
   'sw precaches versioned assets v25');
-ok(weather.includes('assets/style.css?v=29'), 'assets v25');
+ok(weather.includes('assets/style.css?v=30'), 'assets v25');
 
 console.log('audit-v24: ' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);
