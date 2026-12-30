@@ -1,4 +1,4 @@
-/* v22: بدون انیمیشن پس‌زمینه؛ فقط آیکون‌های زنده، همه حالت‌ها */
+/* v23: بدون انیمیشن پس‌زمینه؛ فقط آیکون‌های زنده، همه حالت‌ها */
 'use strict';
 const fs=require('fs');let pass=0,fail=0;
 const ok=(c,n)=>{c?pass++:(fail++,console.log('FAIL',n));};
@@ -23,5 +23,5 @@ ok(widget.includes('wd-icon cond-'),'widget per-condition');
 ok(css.includes('.tile .wx-drop')&&css.includes('.tile .wx-uv'),'detail tiles alive');
 ok(html.includes("pn(String(hr).padStart(2,'0'))+':۰۰</bdi>'"),'clock model kept');
 ok(fs.readFileSync('assets/panel.js','utf8').includes("UI.icon('gear')"),'gear kept');
-ok(sw.includes('weather-shell-v22')&&html.includes('style.css?v=22'),'cache v22');
+ok(sw.includes('weather-shell-v23')&&html.includes('style.css?v=23'),'cache v23');
 console.log(`live-site: ${pass} pass, ${fail} fail`);process.exit(fail?1:0);

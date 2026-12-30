@@ -43,7 +43,21 @@
     { id: 'google_weathernext3_ensemble_mean', name: 'WeatherNext', w: 0.90, decay: 420 },
     { id: 'ecmwf_aifs025_ensemble_mean', name: 'ECMWF AI ENS', w: 0.85, decay: 420 },
     { id: 'dwd_icon_eps_ensemble_mean_seamless', name: 'ICON EPS', w: 0.70, decay: 230 },
-    { id: 'ncep_gefs025_ensemble_mean', name: 'GEFS', w: 0.55, decay: 270 }
+    { id: 'ncep_gefs025_ensemble_mean', name: 'GEFS', w: 0.55, decay: 270 },
+    { id: 'google_weathernext2_ensemble_mean', name: 'WeatherNext 2', w: 0.80, decay: 420 },
+    { id: 'ncep_aigefs025_ensemble_mean', name: 'AIGEFS', w: 0.60, decay: 300 },
+    { id: 'ncep_hgefs025_ensemble_mean', name: 'HGEFS', w: 0.60, decay: 300 },
+    { id: 'bom_access_global_ensemble_mean', name: 'ACCESS ENS', w: 0.45, decay: 220 }
+  ];
+  /* سیستم‌های آنسامبل با اعضای واقعی؛ زنده تست شده‌اند (جمعاً ~۲۵۴ عضو) */
+  var MEMBER_SYSTEMS = [
+    { id: 'ecmwf_ifs025_ensemble', name: 'ECMWF ENS', w: 1.00 },
+    { id: 'ecmwf_aifs025_ensemble', name: 'ECMWF AI ENS', w: 0.85 },
+    { id: 'google_weathernext2_ensemble', name: 'WeatherNext 2', w: 0.85 },
+    { id: 'ncep_gefs025', name: 'GEFS', w: 0.55 },
+    { id: 'ukmo_global_ensemble_20km', name: 'UKMO ENS', w: 0.70 },
+    { id: 'gem_global_ensemble', name: 'GEM ENS', w: 0.50 },
+    { id: 'bom_access_global_ensemble', name: 'ACCESS ENS', w: 0.45 }
   ];
 
   var HOURLY = ['temperature_2m','apparent_temperature','relative_humidity_2m','dew_point_2m',
@@ -63,8 +77,9 @@
     temperature_2m_max:3.5, temperature_2m_min:3.5, uv_index_max:4,
     wind_speed_10m_max:28, wind_gusts_10m_max:35, precipitation_probability_max:65 };
 
+  var weightMul = {};
   function effW(model, leadH) {
-    return model.w * Math.exp(-Math.max(0, leadH) / model.decay);
+    return model.w * (weightMul[model.id] || 1) * Math.exp(-Math.max(0, leadH) / model.decay);
   }
   function median(a) {
     var s = a.slice().sort(function (x, y) { return x - y; });
@@ -209,6 +224,57 @@
     var pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
   }
+  /* آمار ساعتی تجمیعی از اعضای چند سیستم آنسامبل با وزن مهارتی هر سیستم */
+  function pooledMemberStats(systems) {
+    var list = (systems || []).filter(function (x) { return x && x.hourly && Array.isArray(x.hourly.time); });
+    if (!list.length) return null;
+    var times = list[0].hourly.time;
+    var out = { time: times, pop: [], tP10: [], tP50: [], tP90: [], precP50: [], precP90: [],
+      windMean: [], cloudMean: [], humMean: [], n: 0 };
+    var parsed = list.map(function (x) {
+      var h = x.hourly, idx = {};
+      h.time.forEach(function (t, i) { idx[t] = i; });
+      function keys(v) { return Object.keys(h).filter(function (k) {
+        return new RegExp('^' + v + '(_member\\d+)?$').test(k); }); }
+      var tk = keys('temperature_2m');
+      out.n += tk.length;
+      return { h: h, idx: idx, w: x.w || 1, t: tk, p: keys('precipitation'),
+        wind: keys('wind_speed_10m'), cloud: keys('cloud_cover'), hum: keys('relative_humidity_2m') };
+    });
+    if (out.n < 20) return null;
+    function collect(varKeys, time, weighted) {
+      var vals = [];
+      parsed.forEach(function (x) {
+        var i = x.idx[time]; if (i == null) return;
+        var ks = x[varKeys]; if (!ks.length) return;
+        var per = x.w / ks.length;
+        ks.forEach(function (k) { var v = x.h[k][i];
+          if (v != null && isFinite(v)) vals.push(weighted ? { v: v, w: per } : v); });
+      });
+      return vals;
+    }
+    function wMean(vals) {
+      if (!vals.length) return null;
+      var sw = 0, sv = 0;
+      vals.forEach(function (e) { sw += e.w; sv += e.w * e.v; });
+      return sv / sw;
+    }
+    times.forEach(function (time) {
+      var ts = collect('t', time).sort(function (a, b) { return a - b; });
+      var ps = collect('p', time);
+      var pw = collect('p', time, true);
+      var psSorted = ps.slice().sort(function (a, b) { return a - b; });
+      out.tP10.push(quantile(ts, 0.1)); out.tP50.push(quantile(ts, 0.5)); out.tP90.push(quantile(ts, 0.9));
+      out.precP50.push(quantile(psSorted, 0.5)); out.precP90.push(quantile(psSorted, 0.9));
+      var sw = 0, rain = 0;
+      pw.forEach(function (e) { sw += e.w; if (e.v >= 0.2) rain += e.w; });
+      out.pop.push(sw ? 100 * rain / sw : null);
+      out.windMean.push(wMean(collect('wind', time, true)));
+      out.cloudMean.push(wMean(collect('cloud', time, true)));
+      out.humMean.push(wMean(collect('hum', time, true)));
+    });
+    return out;
+  }
   /* آمار ساعتی از اعضای آنسامبل ECMWF: احتمال واقعی بارش و چندک دما */
   function memberStats(hourly) {
     if (!hourly || !Array.isArray(hourly.time)) return null;
@@ -261,6 +327,14 @@
       var cld = ensMean('cloud_cover', ei, lead);
       if (cld && hourly.cloud_cover[i] != null)
         hourly.cloud_cover[i] = Math.max(0, Math.min(100, 0.7 * hourly.cloud_cover[i] + 0.3 * cld.mean));
+      if (mem && mi != null) {
+        if (mem.windMean && mem.windMean[mi] != null && hourly.wind_speed_10m[i] != null)
+          hourly.wind_speed_10m[i] = 0.75 * hourly.wind_speed_10m[i] + 0.25 * mem.windMean[mi];
+        if (mem.cloudMean && mem.cloudMean[mi] != null && hourly.cloud_cover[i] != null)
+          hourly.cloud_cover[i] = Math.max(0, Math.min(100, 0.75 * hourly.cloud_cover[i] + 0.25 * mem.cloudMean[mi]));
+        if (mem.humMean && mem.humMean[mi] != null && hourly.relative_humidity_2m[i] != null)
+          hourly.relative_humidity_2m[i] = Math.max(0, Math.min(100, 0.8 * hourly.relative_humidity_2m[i] + 0.2 * mem.humMean[mi]));
+      }
       /* احتمال بارش ساعتی: سهم اعضای بارشی، معتبرترین برآورد */
       if (mem && mi != null && mem.pop[mi] != null) {
         var cur = hourly.precipitation_probability[i];
@@ -289,6 +363,119 @@
         hourly.weather_code[i] = (hourly.cloud_cover[i] || 0) >= 70 ? 3 : (hourly.cloud_cover[i] || 0) >= 35 ? 2 : 1;
     }
     hourly._ensApplied = true;
+    return hourly;
+  }
+
+  /* مدل مستقل MET Norway (yr.no): بدون کلید، CORS باز، زنده تست شده */
+  var METNO_CODE = { clearsky:0, fair:1, partlycloudy:2, cloudy:3, fog:45,
+    lightrainshowers:80, rainshowers:81, heavyrainshowers:82, lightrain:61, rain:63, heavyrain:65,
+    lightsnowshowers:85, snowshowers:85, heavysnowshowers:86, lightsnow:71, snow:73, heavysnow:75,
+    lightsleetshowers:66, sleetshowers:66, heavysleetshowers:67, lightsleet:66, sleet:66, heavysleet:67,
+    rainshowersandthunder:95, heavyrainshowersandthunder:95, lightrainshowersandthunder:95,
+    rainandthunder:95, heavyrainandthunder:95, lightrainandthunder:95,
+    snowshowersandthunder:95, heavysnowshowersandthunder:95, lightsnowshowersandthunder:95,
+    snowandthunder:95, heavysnowandthunder:95, lightsnowandthunder:95,
+    sleetshowersandthunder:95, heavysleetshowersandthunder:95, lightsleetshowersandthunder:95,
+    sleetandthunder:95, heavysleetandthunder:95, lightsleetandthunder:95 };
+  function parseMetNo(json, utcOffsetSeconds) {
+    var ts = json && json.properties && json.properties.timeseries;
+    if (!Array.isArray(ts) || !ts.length) return null;
+    var off = (utcOffsetSeconds || 0) * 1000, out = {};
+    ts.forEach(function (e) {
+      var ms = Date.parse(e.time); if (!isFinite(ms)) return;
+      var local = new Date(ms + off).toISOString().slice(0, 13) + ':00';
+      var d = e.data || {}, inst = (d.instant || {}).details || {};
+      var n1 = d.next_1_hours || {}, n6 = d.next_6_hours || {};
+      var sym = ((n1.summary || n6.summary || {}).symbol_code || '').replace(/_(day|night|polartwilight)$/, '');
+      var det = n1.details || {};
+      out[local] = {
+        temperature_2m: inst.air_temperature,
+        relative_humidity_2m: inst.relative_humidity,
+        cloud_cover: inst.cloud_area_fraction,
+        pressure_msl: inst.air_pressure_at_sea_level,
+        wind_speed_10m: inst.wind_speed != null ? inst.wind_speed * 3.6 : null,
+        wind_direction_10m: inst.wind_from_direction,
+        precipitation: det.precipitation_amount,
+        precipitation_probability: det.probability_of_precipitation,
+        weather_code: METNO_CODE[sym] != null ? METNO_CODE[sym] : null
+      };
+    });
+    return Object.keys(out).length ? out : null;
+  }
+  function applyMetNo(hourly, metno, leadOf) {
+    if (!hourly || !metno) return hourly;
+    var vars = ['temperature_2m','relative_humidity_2m','cloud_cover','pressure_msl','wind_speed_10m','precipitation'];
+    for (var i = 0; i < hourly.time.length; i++) {
+      var m = metno[hourly.time[i]]; if (!m) continue;
+      var lead = leadOf(i);
+      var w = 0.22 * Math.exp(-lead / 120); /* مدل مستقل، وزن بیشتر در ساعت‌های نزدیک */
+      vars.forEach(function (v) {
+        if (m[v] != null && hourly[v] && hourly[v][i] != null)
+          hourly[v][i] = (1 - w) * hourly[v][i] + w * m[v];
+      });
+      if (m.precipitation_probability != null && hourly.precipitation_probability[i] != null)
+        hourly.precipitation_probability[i] = Math.max(0, Math.min(100,
+          0.8 * hourly.precipitation_probability[i] + 0.2 * m.precipitation_probability));
+      if (m.weather_code != null && hourly.weather_code[i] != null &&
+          SEVERITY[m.weather_code] >= 25 && SEVERITY[hourly.weather_code[i]] < 25)
+        hourly.weather_code[i] = m.weather_code; /* هشدار رعدوبرق مدل مستقل گم نشود */
+    }
+    hourly._metnoApplied = true;
+    return hourly;
+  }
+
+  /* کالیبراسیون با داده گذشته: خطای واقعی هر مدل در برابر ERA5
+     وزن مدل‌ها و偏差 دما/رطوبت/باد را برای همان شهر اصلاح می‌کند */
+  function calibration(prev, arch) {
+    if (!prev || !arch || !prev.hourly || !arch.hourly) return null;
+    var archIdx = {};
+    (arch.hourly.time || []).forEach(function (t, i) { archIdx[t] = i; });
+    var stats = {}, biasSum = { temperature_2m: [0, 0], relative_humidity_2m: [0, 0], wind_speed_10m: [0, 0] };
+    var scales = { temperature_2m: 1, relative_humidity_2m: 12, wind_speed_10m: 8 };
+    MODELS.forEach(function (m) {
+      var err = 0, n = 0;
+      Object.keys(scales).forEach(function (v) {
+        var fc = prev.hourly[v + '_previous_day1_' + m.id];
+        var obs = arch.hourly[v];
+        if (!Array.isArray(fc) || !Array.isArray(obs)) return;
+        (prev.hourly.time || []).forEach(function (t, i) {
+          var oi = archIdx[t];
+          if (oi == null || fc[i] == null || obs[oi] == null) return;
+          err += Math.abs(fc[i] - obs[oi]) / scales[v]; n++;
+          if (m.id === 'ecmwf_ifs025') { biasSum[v][0] += fc[i] - obs[oi]; biasSum[v][1]++; }
+        });
+      });
+      if (n >= 48) stats[m.id] = err / n;
+    });
+    var ids = Object.keys(stats);
+    if (ids.length < 4) return null;
+    var med = median(ids.map(function (id) { return stats[id]; }));
+    var mul = {};
+    ids.forEach(function (id) {
+      mul[id] = Math.max(0.6, Math.min(1.5, Math.pow(med / Math.max(stats[id], 0.05), 0.7)));
+    });
+    function bias(v, cap) {
+      var b = biasSum[v];
+      if (!b[1]) return 0;
+      return Math.max(-cap, Math.min(cap, 0.5 * b[0] / b[1]));
+    }
+    return { weightMul: mul, models: ids.length,
+      bias: { temperature_2m: bias('temperature_2m', 2),
+              relative_humidity_2m: bias('relative_humidity_2m', 10),
+              wind_speed_10m: bias('wind_speed_10m', 6) } };
+  }
+  function applyBias(hourly, calib, leadOf) {
+    if (!hourly || !calib || !calib.bias) return hourly;
+    for (var i = 0; i < hourly.time.length; i++) {
+      var decay = Math.exp(-leadOf(i) / 72);
+      if (hourly.temperature_2m[i] != null)
+        hourly.temperature_2m[i] -= calib.bias.temperature_2m * decay;
+      if (hourly.relative_humidity_2m[i] != null)
+        hourly.relative_humidity_2m[i] = Math.max(0, Math.min(100,
+          hourly.relative_humidity_2m[i] - calib.bias.relative_humidity_2m * decay));
+      if (hourly.wind_speed_10m[i] != null)
+        hourly.wind_speed_10m[i] = Math.max(0, hourly.wind_speed_10m[i] - calib.bias.wind_speed_10m * decay);
+    }
     return hourly;
   }
 
@@ -375,10 +562,16 @@
       return isFinite(t) ? Math.max(0, (t - nowMs) / 3600000) : i;
     }
     function leadOfDaily(i) { return i * 24 + 12; }
+    weightMul = (raw._calib && raw._calib.weightMul) || {};
     var hourly = mergeSection(raw.hourly, HOURLY, models, leadOfHourly);
-    if (hourly) { blendPrecipProb(raw, hourly, models, leadOfHourly); applyEnsemble(hourly, raw, leadOfHourly); }
+    if (hourly) {
+      blendPrecipProb(raw, hourly, models, leadOfHourly);
+      applyEnsemble(hourly, raw, leadOfHourly);
+      applyMetNo(hourly, parseMetNo(raw._metno, raw.utc_offset_seconds), leadOfHourly);
+      applyBias(hourly, raw._calib, leadOfHourly);
+    }
     var daily = reconcileDaily(hourly, mergeSection(raw.daily, DAILY, models, leadOfDaily));
-    return {
+    var result = {
       current: mergeCurrent(raw, models),
       hourly: hourly,
       daily: daily,
@@ -386,10 +579,14 @@
       timezone: raw.timezone || '',
       nModels: countModels(raw) || 1,
       ensMembers: raw._members ? raw._members.n : 0,
+      calibrated: !!(raw._calib && raw._calib.models),
+      metno: !!(hourly && hourly._metnoApplied),
       modelNames: MODELS.filter(function (m) {
         return raw.hourly && Array.isArray(raw.hourly['temperature_2m_' + m.id]);
       }).map(function (m) { return m.name; })
     };
+    weightMul = {};
+    return result;
   }
 
   function forecastUrl(lat, lon, modelIds) {
@@ -421,16 +618,57 @@
       '&timezone=auto&forecast_days=7';
     var means = fetchJson(base + '&hourly=temperature_2m,temperature_2m_spread,precipitation,wind_speed_10m,cloud_cover&models=' +
       ENS.map(function (m) { return m.id; }).join(','), 15000).catch(function () { return null; });
-    var members = fetchJson(base + '&hourly=temperature_2m,precipitation&models=ecmwf_ifs025_ensemble', 15000)
-      .then(function (d) { return memberStats(d && d.hourly); }).catch(function () { return null; });
+    var memberBase = 'https://ensemble-api.open-meteo.com/v1/ensemble?latitude=' + lat + '&longitude=' + lon +
+      '&timezone=auto&forecast_days=4&hourly=temperature_2m,precipitation,wind_speed_10m,cloud_cover,relative_humidity_2m&models=';
+    var members = Promise.all(MEMBER_SYSTEMS.map(function (sys) {
+      return fetchJson(memberBase + sys.id, 20000)
+        .then(function (d) { return d && d.hourly ? { hourly: d.hourly, w: sys.w } : null; })
+        .catch(function () { return null; });
+    })).then(function (systems) {
+      return pooledMemberStats(systems) ||
+        memberStats((systems.filter(Boolean)[0] || {}).hourly);
+    }).catch(function () { return null; });
     return Promise.all([means, members]).then(function (r) {
       return { ens: r[0], members: r[1] };
     });
   }
 
+  function fetchMetNo(lat, lon) {
+    return fetchJson('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' +
+      lat + '&lon=' + lon, 12000).catch(function () { return null; });
+  }
+  /* کالیبراسیون گذشته؛ ۲۴ ساعت کش محلی تا هر بار دانلود نشود */
+  function fetchCalibration(lat, lon) {
+    var key = 'wx-calib-' + lat.toFixed(2) + '-' + lon.toFixed(2);
+    try {
+      var cached = JSON.parse(localStorage.getItem(key) || 'null');
+      if (cached && Date.now() - cached.at < 86400000) return Promise.resolve(cached.data);
+    } catch (e) { /* بدون کش ادامه بده */ }
+    function dayStr(daysAgo) {
+      return new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
+    }
+    var prev = fetchJson('https://previous-runs-api.open-meteo.com/v1/forecast?latitude=' + lat +
+      '&longitude=' + lon + '&hourly=temperature_2m_previous_day1,relative_humidity_2m_previous_day1,' +
+      'wind_speed_10m_previous_day1&models=' + MODELS.map(function (m) { return m.id; }).join(',') +
+      '&past_days=14&forecast_days=1&timezone=auto', 20000).catch(function () { return null; });
+    var arch = fetchJson('https://archive-api.open-meteo.com/v1/archive?latitude=' + lat +
+      '&longitude=' + lon + '&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m' +
+      '&start_date=' + dayStr(14) + '&end_date=' + dayStr(4) + '&timezone=auto', 20000)
+      .catch(function () { return null; });
+    return Promise.all([prev, arch]).then(function (r) {
+      var data = calibration(r[0], r[1]);
+      if (data) {
+        try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: data })); } catch (e) {}
+      }
+      return data;
+    }).catch(function () { return null; });
+  }
+
   /* تلاش پلکانی: ۱۰ مدل → ۴ مدل اصلی → بهترین مدل تکی؛ آنسامبل موازی */
   function fetchForecast(lat, lon) {
     var ensP = fetchEnsemble(lat, lon);
+    var metP = fetchMetNo(lat, lon);
+    var calP = fetchCalibration(lat, lon);
     var tiers = [MODELS.map(function (m) { return m.id; }), CORE, null];
     var attempt = function (i) {
       return fetchJson(forecastUrl(lat, lon, tiers[i]), 18000).then(function (d) {
@@ -441,9 +679,11 @@
         throw e;
       });
     };
-    return Promise.all([attempt(0), ensP]).then(function (r) {
+    return Promise.all([attempt(0), ensP, metP, calP]).then(function (r) {
       if (r[1].ens) r[0]._ens = r[1].ens;
       if (r[1].members) r[0]._members = r[1].members;
+      if (r[2]) r[0]._metno = r[2];
+      if (r[3]) r[0]._calib = r[3];
       return r[0];
     });
   }
@@ -473,7 +713,10 @@
     effW: effW, wStats: wStats, circularMean: circularMean, voteCode: voteCode,
     confidence: confidence, merge: merge, reconcileDaily: reconcileDaily, forecastUrl: forecastUrl,
     fetchForecast: fetchForecast, fetchEnsemble: fetchEnsemble, memberStats: memberStats,
-    applyEnsemble: applyEnsemble, fetchNowcast: fetchNowcast, fetchAqi: fetchAqi
+    applyEnsemble: applyEnsemble, fetchNowcast: fetchNowcast, fetchAqi: fetchAqi,
+    MEMBER_SYSTEMS: MEMBER_SYSTEMS, pooledMemberStats: pooledMemberStats,
+    parseMetNo: parseMetNo, applyMetNo: applyMetNo, calibration: calibration,
+    applyBias: applyBias, fetchMetNo: fetchMetNo, fetchCalibration: fetchCalibration
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.WX = api;
