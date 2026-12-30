@@ -149,9 +149,9 @@ const html = fs.readFileSync(path.join(root, 'weather.html'), 'utf8');
 ok(/\.market-fab\{bottom:calc\(92px/.test(css), 'yellow fab above blue');
 ok(/#ffd94d|#f5b301/.test(css), 'yellow fab color');
 ok(html.indexOf('marketFab') > html.indexOf('robotFab'), 'market fab in page');
-ok(/market-history\.js\?v=33/.test(html) && /market\.js\?v=33/.test(html), 'lazy load market');
+ok(/market-history\.js\?v=34/.test(html) && /market\.js\?v=34/.test(html), 'lazy load market');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-ok(sw.includes('weather-shell-v33'), 'sw v27');
+ok(sw.includes('weather-shell-v34'), 'sw v27');
 ok(!sw.includes('market.js'), 'market not precached (light)');
 
 
@@ -320,6 +320,43 @@ ok(/دلار دیجیتال/.test(a), 'tether-dollar same underlying');
      /cryptocurrency\.cv\/api\/news/.test(msrc2) &&
      /fxtrusts\.com\/api\/v1\/market-news/.test(msrc2),
     'news sources wired');
+}
+
+
+/* v34: تقویت همه‌جانبه ایجنت بازار برای سطح درآمدی */
+{
+  const f = MKT.forecast(data.series.dollar, 30);
+  ok(f.methodWeights && Math.abs(
+    f.methodWeights.drift + f.methodWeights.momentum +
+    f.methodWeights.meanrev - 1) < 0.001, 'ensemble weights sum to 1');
+  ok(f.backtest && f.backtest.mae && f.backtest.mae.naive > 0 &&
+     typeof f.backtest.skill === 'number', 'backtest skill vs naive');
+  ok(data.live.dollar.quality >= 20 && data.live.dollar.sourceCount >= 2,
+     'data quality score');
+  ok(/کیفیت داده/.test(MKT.createBrain().ask(data, 'دلار چنده؟')),
+     'price shows data quality');
+  a = MKT.createBrain().ask(data, 'دلار تا ماه آینده به ۳۰۰ هزار می‌رسه؟');
+  ok(/احتمال رسیدن/.test(a) && /٪/.test(a), 'target probability');
+  a = MKT.createBrain().ask(data, 'دلار رو ۲۸۰ هزار خریدم الان سودم چقدره؟');
+  ok(/تو سودی|تو ضرری/.test(a), 'pnl answer');
+  a = MKT.createBrain().ask(data, 'وقتی دلار به ۳۰۰ هزار رسید خبرم کن');
+  ok(/هشدار گذاشتم/.test(a) && /سرور ندارد/.test(a), 'alert honest static limit');
+  a = MKT.createBrain().ask(data, 'تحلیل ها بر چه اساسه؟');
+  ok(/مبنای تحلیل/.test(a) && /بک‌تست/.test(a), 'methodology answer');
+  ok(/<svg/.test(MKT.sparkline(data.series.dollar)), 'sparkline svg');
+  a = MKT.createBrain().ask(data, 'دلار ماه آینده چقدر می‌شه؟');
+  ok(/<svg/.test(a) && /بک‌تست سه‌مدلی/.test(a), 'forecast sparkline+skill');
+  /* داده پرت منبع خراب نباید قیمت را خراب کند */
+  const outlier = MKT.buildData({
+    tgju: { ok: false },
+    nerkh: { ok: true, v: { date: '1405/10/09', time: '13:24',
+      rates: { dollar: 290000 }, change: {}, ounce: 3500 } },
+    fiat: { ok: true, v: { usd: { value: 291000, date: 1798565411 } } },
+    gold: { ok: true, v: { '18ayar': { value: 25000000, date: 1 } } },
+    btc: { ok: false }, eth: { ok: false }, kraken: { ok: false },
+    fng: { ok: false } });
+  ok(outlier.live.dollar.price > 280000 && outlier.live.dollar.price < 300000,
+     'median robust price');
 }
 
 console.log('market tests passed:', passed);

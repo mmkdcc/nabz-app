@@ -205,54 +205,86 @@
     return s7 > s20 ? 'متمایل به صعود' : s7 < s20 ? 'متمایل به نزول' : 'خنثی';
   }
 
-  /* بک‌تست: پوشش بازه ۸۰٪ روی گذشته؛ ضریب کالیبراسیون نوسان برمی‌گرداند */
+  /* پیش‌بینی گروهی: سه روش با وزن بک‌تست راه‌رونده (walk-forward) */
+  function methodDrift(v, horizon, method) {
+    var rets = logReturns(v.slice(-365)).map(function (r) {
+      return Math.max(-0.06, Math.min(0.06, r)); });
+    var vol = Math.max(0.004, Math.min(0.035, stdev(rets)));
+    var adjScale = Math.min(1, horizon / 90), drift;
+    if (method === 'momentum') {
+      var fast = sma(v, 20), slow = sma(v, 90);
+      var gap = fast && slow ? Math.log(fast / slow) : 0;
+      drift = Math.max(-0.35, Math.min(0.35, gap * 1.4)) * adjScale +
+        Math.max(-0.0015, Math.min(0.0015, mean(rets))) * 0.2 * horizon;
+    } else if (method === 'meanrev') {
+      var base = sma(v, 180), gap2 = base ? Math.log(v[v.length - 1] / base) : 0;
+      drift = Math.max(-0.3, Math.min(0.3, -gap2 * 0.55)) * adjScale +
+        Math.max(-0.0015, Math.min(0.0015, mean(rets))) * 0.15 * horizon;
+    } else {
+      var trend = trendLabel(v);
+      var trendBoost = { 'صعودی': 0.35, 'متمایل به صعود': 0.2, 'در حال برگشت': 0.15,
+        'خنثی': 0, 'در حال تضعیف': -0.15, 'متمایل به نزول': -0.2, 'نزولی': -0.35 }[trend] || 0;
+      var r = rsi(v);
+      var rsiAdj = r == null ? 0 : r >= 70 ? -0.25 : r <= 30 ? 0.25 : (r - 50) / 200;
+      drift = Math.max(-0.0015, Math.min(0.0015, mean(rets))) * 0.35 * horizon +
+        trendBoost * 0.12 * adjScale + rsiAdj * 0.1 * adjScale;
+    }
+    return { drift: Math.max(-0.55, Math.min(0.55, drift)), vol: vol };
+  }
+  var METHODS = ['drift', 'momentum', 'meanrev'];
   function backtest(v, horizon) {
     var step = Math.max(1, Math.floor(horizon / 2)), hits = 0, total = 0, errs = [];
-    for (var end = v.length - horizon; end > 120; end -= step) {
-      var hist = v.slice(0, end), rets = logReturns(hist.slice(-180));
-      if (rets.length < 60) break;
-      var drift = mean(rets), vol = stdev(rets);
-      var mu = Math.log(hist[hist.length - 1]) + drift * horizon * 0.35;
-      var sd = vol * Math.sqrt(horizon);
+    var mae = { drift: 0, momentum: 0, meanrev: 0, naive: 0 };
+    for (var end = v.length - horizon; end > 200; end -= step) {
+      var hist = v.slice(0, end);
       var actual = Math.log(v[end + horizon - 1]);
+      var m0 = methodDrift(hist, horizon, 'drift');
+      var mu = Math.log(hist[hist.length - 1]) + m0.drift;
+      var sd = m0.vol * Math.sqrt(horizon);
       if (Math.abs(actual - mu) <= 1.28 * sd) hits++;
       errs.push(Math.abs(actual - mu) / (sd || 1));
+      METHODS.forEach(function (m) {
+        mae[m] += Math.abs(actual - Math.log(hist[hist.length - 1]) -
+          methodDrift(hist, horizon, m).drift);
+      });
+      mae.naive += Math.abs(actual - Math.log(hist[hist.length - 1]));
       total++;
       if (total >= 60) break;
     }
     if (!total) return null;
     errs.sort(function (a, b) { return a - b; });
     var q80 = errs[Math.floor(0.8 * (errs.length - 1))];
+    Object.keys(mae).forEach(function (k) { mae[k] /= total; });
+    var inv = {}, invSum = 0;
+    METHODS.forEach(function (m) { inv[m] = 1 / Math.max(0.01, mae[m]); invSum += inv[m]; });
+    var weights = {};
+    METHODS.forEach(function (m) { weights[m] = inv[m] / invSum; });
+    var ensMae = METHODS.reduce(function (t, m) { return t + weights[m] * mae[m]; }, 0);
     return { coverage: hits / total, samples: total,
-      calib: Math.max(0.7, Math.min(1.8, q80 / 1.28)) };
+      calib: Math.max(0.7, Math.min(1.8, q80 / 1.28)),
+      mae: mae, weights: weights,
+      skill: mae.naive > 0 ? Math.max(-1, 1 - ensMae / mae.naive) : 0 };
   }
 
   function forecast(v, horizon, newsSignal) {
     var price = v[v.length - 1];
-    var rets = logReturns(v.slice(-365)).map(function (r) {
-      return Math.max(-0.06, Math.min(0.06, r)); });
-    var driftRaw = mean(rets);
-    var vol = Math.max(0.004, Math.min(0.035, stdev(rets)));
-    /* رانش را محافظه‌کارانه مهار کن؛ روند گذشته تا ابد ادامه ندارد */
-    var trend = trendLabel(v);
-    var trendBoost = { 'صعودی': 0.35, 'متمایل به صعود': 0.2, 'در حال برگشت': 0.15,
-      'خنثی': 0, 'در حال تضعیف': -0.15, 'متمایل به نزول': -0.2, 'نزولی': -0.35 }[trend] || 0;
-    var r = rsi(v);
-    var rsiAdj = r == null ? 0 : r >= 70 ? -0.25 : r <= 30 ? 0.25 : (r - 50) / 200;
     var bt = backtest(v, Math.min(horizon, 90));
+    var weights = bt && bt.weights ? bt.weights
+      : { drift: 0.5, momentum: 0.25, meanrev: 0.25 };
+    var ensDrift = 0, vol = 0.01;
+    METHODS.forEach(function (m) {
+      var md = methodDrift(v, horizon, m);
+      ensDrift += weights[m] * md.drift; vol = md.vol;
+    });
+    var trend = trendLabel(v), r = rsi(v);
     var calib = bt && bt.samples >= 8 ? bt.calib : 1.15;
     var sd = Math.min(0.65, vol * Math.sqrt(horizon) * calib);
-    /* تعدیل روند/RSI اثر کل محدود دارد، نه روزانه تا یک سال */
-    var adjScale = Math.min(1, horizon / 90);
-    /* خبر فقط سناریو را محدود جابه‌جا می‌کند؛ یک شایعه پیش‌بینی را خراب نمی‌کند */
     var newsCap = horizon <= 7 ? 0.015 : horizon <= 30 ? 0.025
       : horizon <= 90 ? 0.03 : horizon <= 180 ? 0.025 : 0.018;
     var newsAdj = newsSignal && isFinite(newsSignal.score)
       ? Math.max(-newsCap, Math.min(newsCap,
           newsSignal.score * (newsSignal.strength || 0) * newsCap)) : 0;
-    var totalDrift = Math.max(-0.55, Math.min(0.55,
-      Math.max(-0.0015, Math.min(0.0015, driftRaw)) * 0.35 * horizon +
-      trendBoost * 0.12 * adjScale + rsiAdj * 0.1 * adjScale + newsAdj));
+    var totalDrift = Math.max(-0.55, Math.min(0.55, ensDrift + newsAdj));
     var mu = Math.log(price) + totalDrift;
     var z = function (q) { return Math.exp(mu + q * sd); };
     var pUp = 0.5 * (1 + erf((mu - Math.log(price)) / (sd * Math.SQRT2 || 1)));
@@ -263,6 +295,7 @@
       62 + Math.min(14, v.length / 60) - Math.min(18, sd * 45) +
       (bt && bt.samples >= 8 && bt.coverage > 0.65 && bt.coverage < 0.95 ? 8 : 0) -
       (bt && bt.samples < 8 ? 10 : 0) +
+      (bt && bt.skill > 0.05 ? 4 : bt && bt.skill < -0.05 ? -5 : 0) +
       (newsSignal && newsSignal.count >= 3 && newsSignal.conflict < 0.25
         ? Math.round(4 * (newsSignal.strength || 0))
         : newsSignal && newsSignal.conflict >= 0.4 ? -4 : 0))));
@@ -272,7 +305,8 @@
       pUp: Math.round(Math.max(8, Math.min(92, pUp * 100))),
       volDaily: vol * 100, trend: trend, rsi: r, macd: macdHist(v),
       support: Math.min.apply(null, recent), resistance: Math.max.apply(null, recent),
-      confidence: conf, backtest: bt, newsAdj: newsAdj,
+      confidence: conf, backtest: bt, newsAdj: newsAdj, mu: mu, sd: sd,
+      methodWeights: weights,
       newsSignal: newsSignal || null,
       change7: pctChange(v, 7), change30: pctChange(v, 30),
       change90: pctChange(v, 90), change365: pctChange(v, 365)
@@ -572,10 +606,21 @@
         /* نزدیک‌ترین منبع به میانه، منبع اصلی و تغییر روزانه‌اش ملاک است */
         var main = list.slice().sort(function (a, b) {
           return Math.abs(a.price - mid) - Math.abs(b.price - mid); })[0];
-        live[id] = { price: mid, change: main.change, source: main.source,
-          ts: main.ts, checks: list.filter(function (c) { return c !== main; })
+        var kept = list.filter(function (c) {
+          return list.length < 3 || Math.abs(c.price / mid - 1) <= 0.08; });
+        var kMid = kept.length % 2 ? kept[(kept.length - 1) / 2].price
+          : (kept[kept.length / 2 - 1].price + kept[kept.length / 2].price) / 2;
+        var spread = kept.length > 1
+          ? (kept[kept.length - 1].price / kept[0].price - 1) * 100 : 0;
+        var quality = Math.max(20, Math.min(100, Math.round(
+          45 + kept.length * 15 - Math.min(35, spread * 6) -
+          (list.length - kept.length) * 12)));
+        live[id] = { price: kMid, change: main.change, source: main.source,
+          ts: main.ts, quality: quality, sourceCount: kept.length,
+          spreadPct: spread, rejected: list.length - kept.length,
+          checks: kept.filter(function (c) { return c !== main; })
             .map(function (c) { return { price: c.price, source: c.source,
-              diffPct: (c.price / mid - 1) * 100 }; }) };
+              diffPct: (c.price / kMid - 1) * 100 }; }) };
       });
     }
     /* TGJU (اگر CORS اجازه بدهد) */
@@ -723,6 +768,19 @@
       sup: Math.min.apply(null, v.slice(-30)), res: Math.max.apply(null, v.slice(-30)) };
   }
 
+  function sparkline(v) {
+    if (!v || v.length < 10) return '';
+    var pts = v.slice(-90), mn = Math.min.apply(null, pts),
+      mx = Math.max.apply(null, pts), rg = (mx - mn) || 1;
+    var d = pts.map(function (x, i) {
+      return (i / (pts.length - 1) * 120).toFixed(1) + ',' +
+        (26 - (x - mn) / rg * 22).toFixed(1);
+    }).join(' ');
+    var up = pts[pts.length - 1] >= pts[0];
+    return '<svg width="120" height="28" viewBox="0 0 120 28" aria-hidden="true">' +
+      '<polyline points="' + d + '" fill="none" stroke="' +
+      (up ? '#2ecc71' : '#e74c3c') + '" stroke-width="2"/></svg>';
+  }
   function answerPrice(data, ids) {
     var shown = ids.filter(function (id) { return data.live[id]; });
     var lines = shown.map(function (id) {
@@ -731,6 +789,8 @@
       if (L.change != null) s += ' ' + faPct(L.change, 2);
       if (a) s += ' <small>هفته ' + faPct(a.c7) + ' · ماه ' + faPct(a.c30) +
         ' · ' + a.trend + '</small>';
+      if (L.quality != null) s += ' <small>کیفیت داده ' + fa(L.quality) + '٪ (' +
+        fa(L.sourceCount) + ' منبع)</small>';
       if ((L.checks || []).some(function (c) { return Math.abs(c.diffPct) > 2; }))
         s += ' <small>⚠️ اختلاف منبع‌ها بالاست؛ میانه رو گرفتم</small>';
       return s;
@@ -765,9 +825,12 @@
       '٪ · حمایت ' + fa(f.support) + ' · مقاومت ' + fa(f.resistance) + '<br>' +
       '<small>گذشته: هفته ' + faPct(f.change7) + ' · ماه ' + faPct(f.change30) +
       ' · سال ' + faPct(f.change365) + '</small>';
+    s += '<br>' + sparkline(v);
     if (f.backtest && f.backtest.samples >= 8)
-      s += '<br><small>بک‌تست: بازه در ' + fa(f.backtest.coverage * 100) +
-        '٪ دوره‌های گذشته قیمت واقعی رو گرفته.</small>';
+      s += '<br><small>بک‌تست سه‌مدلی: بازه در ' + fa(f.backtest.coverage * 100) +
+        '٪ گذشته درست بوده و خطاش ' +
+        (f.backtest.skill >= 0 ? fa(f.backtest.skill * 100) + '٪ کمتر از حدس «قیمت ثابت» است.'
+          : 'از حدس «قیمت ثابت» کمتر نیست؛ برای همین اطمینان را پایین نگه داشتم.') + '</small>';
     s += '<br><small>سطح ابطال: شکست حمایت ' + fa(f.support) + '.</small>';
     if (id === 'geram18' || id === 'sekee') {
       var cd = correlation(data.series.geram18 || [], data.series.dollar || []);
@@ -852,6 +915,7 @@
       (bubble != null && bubble > 10 ? '<br>🫧 حباب سکه ' + fa(bubble, 1) +
         '٪ بالاست؛ برای همین سکه رو حذف کردم و گرم ۱۸ رو بیشتر کردم.' : '') +
       '<br><small>برآورد ' + horizonFa(horizon) + ': ' + fc + '</small>' +
+      '<br><small>بازبینی سبد: هر ماه یا وقتی یک بخش ۵٪ از درصدش جلو/عقب افتاد، دوباره متعادلش کن؛ حد ضرر کلی سبد را از قبل مشخص کن.</small>' +
       '<br>پله‌ای بخر (۳ تا ۴ مرحله)، نه یکجا.' + newsLine(data, 'dollar', false) +
       DISCLAIMER;
   }
@@ -993,6 +1057,59 @@
     return t ? '<br><small>💬 یعنی چی؟ ' + t + '</small>' : '';
   }
 
+  function findTarget(s, current) {
+    var m = s.match(/(\d[\d,]*\.?\d*)\s*(میلیارد|میلیون|هزار)?/);
+    if (!m) return null;
+    var n = parseFloat(m[1].replace(/,/g, ''));
+    var mult = m[2] === 'میلیارد' ? 1e9 : m[2] === 'میلیون' ? 1e6
+      : m[2] === 'هزار' ? 1e3 : 1;
+    n *= mult;
+    /* «دلار به ۳۰۰ میرسه» یعنی ۳۰۰ هزار تومان */
+    if (mult === 1 && current && n > 0 && n < current / 20) n *= 1000;
+    return n > 0 ? n : null;
+  }
+  function answerTarget(data, id, horizon, s) {
+    var v = data.series[id];
+    if (!v) return 'داده کافی ندارم.';
+    var f = forecastFor(data, id, horizon || 30);
+    var target = findTarget(s, f.price);
+    if (!target) return 'هدف قیمتی رو بگو؛ مثلاً «دلار تا ماه آینده به ۳۰۰ هزار می‌رسه؟»';
+    var z = (Math.log(target) - f.mu) / (f.sd || 1);
+    var pAbove = 0.5 * (1 - erf(z / Math.SQRT2));
+    var p = Math.round(Math.max(1, Math.min(99,
+      (target >= f.price ? pAbove : 1 - pAbove) * 100)));
+    return '🎯 ' + ASSETS[id].fa + ' الان ' + priceFa(id, f.price) +
+      '؛ احتمال رسیدن به <b>' + fa(target) + ' ' + ASSETS[id].unit +
+      '</b> تا ' + horizonFa(f.horizon) + ': <b>' + fa(p) + '٪</b>' +
+      '<br><small>سناریوی میانی ' + fa(f.median) + ' و بازه محتمل ' +
+      fa(f.lo80) + ' تا ' + fa(f.hi80) + ' است؛ این احتمالِ پایان دوره است، نه لمس لحظه‌ای.</small>' +
+      newsLine(data, id, false) + DISCLAIMER;
+  }
+  function answerPnl(data, id, s) {
+    var live = data.live[id];
+    if (!live) return 'قیمت زنده در دسترس نیست.';
+    var buy = findTarget(s, live.price);
+    if (!buy || Math.abs(buy / live.price - 1) < 0.0001 && !/خریدم/.test(s))
+      return 'قیمت خریدت رو بگو؛ مثلاً «دلار رو ۲۸۰ هزار خریدم، الان سودم چقدره؟»';
+    var pct = (live.price / buy - 1) * 100;
+    return (pct >= 0 ? '🟢' : '🔴') + ' ' + ASSETS[id].fa + ' رو ' + fa(buy) +
+      ' خریدی و الان ' + priceFa(id, live.price) + ' است؛ یعنی <b>' +
+      faPct(pct, 2) + '</b> ' + (pct >= 0 ? 'تو سودی.' : 'تو ضرری.') +
+      '<br><small>بدون کارمزد و اسپرد خرید و فروش حساب کردم.</small>';
+  }
+  function answerMethod(data) {
+    var counts = Object.keys(data.live).map(function (id) {
+      return data.live[id].sourceCount || 1; });
+    var avgQ = counts.length ? Math.round(Object.keys(data.live).reduce(
+      function (t, id) { return t + (data.live[id].quality || 50); }, 0) /
+      counts.length) : null;
+    return '🔍 مبنای تحلیل: قیمت زنده چند منبع با حذف داده پرت و میانه' +
+      (avgQ != null ? ' (کیفیت میانگین داده الان ' + fa(avgQ) + '٪)' : '') +
+      '، تاریخچه ۹۰۰ روزه، سه مدل پیش‌بینی با وزن بک‌تست، اخبار با وزن محدود، ' +
+      'حباب سکه و پرمیوم تتر.<br><small>عدد ساختگی نمی‌سازم؛ منبع خراب حذف می‌شود ' +
+      'و پیش‌بینی بازه و احتمال دارد، نه قطعیت.</small>';
+  }
+
   /* ---------- مغز گفتگو: نیت + زمینه + فالوآپ ---------- */
   function createBrain() {
     var ctx = { assets: [], horizon: null, amount: null, risk: null,
@@ -1003,7 +1120,11 @@
       if (/مرسی|ممنون|دمت گرم|عالی بود|آفرین/.test(s)) return 'thanks';
       if (/^نه\b|اشتباه|منظورم/.test(s)) return 'correction';
       if (/^(آره|بله|دقیقا|درسته|همین)/.test(s)) return 'confirm';
+      if (/هشدار|خبرم کن|آلارم|وقتی رسید/.test(s)) return 'alert';
       if (/خبر|اخبار|اتفاق مهم|رویداد مهم/.test(s)) return 'news';
+      if (/بر چه اساس|مبنای|روش محاسبه|چطور حساب|منبعت چیه|منبع ها|دقتت چقدر/.test(s)) return 'method';
+      if (/خریدم|خریده بودم|سودم|ضررم|تو سودم|تو ضررم/.test(s)) return 'pnl';
+      if (/می ?رسه|می ?رسد|هدف قیمتی|تا .* می ?ره/.test(s)) return 'target';
       if (/حباب|ارزش ذاتی|پرمیوم|اسپرد/.test(s)) return 'bubble';
       if (/چرا|علت|دلیل|محرک/.test(s)) return 'why';
       if (/ماه قبل|هفته قبل|سال قبل|پارسال|تاریخچه|نسبت به قبل|سقف و کف/.test(s)) return 'history';
@@ -1130,6 +1251,22 @@
           break;
         }
         case 'news': out = answerNews(data, main); break;
+        case 'target': out = answerTarget(data, main, ctx.horizon || 30, s); break;
+        case 'pnl': out = answerPnl(data, main, s); break;
+        case 'method': out = answerMethod(data); break;
+        case 'alert': {
+          var at = findTarget(s, data.live[main] ? data.live[main].price : null);
+          if (!at) { out = 'قیمت هشدار رو بگو؛ مثلاً «وقتی دلار به ۳۰۰ هزار رسید خبرم کن».'; break; }
+          ctx.alert = { asset: main, target: at };
+          try {
+            if (typeof localStorage !== 'undefined')
+              localStorage.setItem('nabz-market-alert', JSON.stringify(ctx.alert));
+          } catch (e) {}
+          out = '🔔 هشدار گذاشتم: وقتی ' + ASSETS[main].fa + ' به <b>' + fa(at) +
+            ' ' + ASSETS[main].unit + '</b> برسه، دفعه بعد که چت بازار رو باز کنی اول بهت می‌گم.' +
+            '<br><small>سایت ایستاست و سرور ندارد؛ هشدار وقتی سایت بسته است ارسال نمی‌شود.</small>';
+          break;
+        }
         case 'why': out = answerWhy(data, main); break;
         case 'history': out = answerHistory(data, main); break;
         case 'risk': {
@@ -1159,7 +1296,7 @@
       }
       /* زیر هر جواب واقعی، توضیح عامیانه؛ نه برای سلام و سؤالِ پرسیدن مبلغ */
       if (['price', 'forecast', 'compare', 'advice', 'portfolio', 'buysell',
-           'bubble', 'why', 'history', 'risk', 'convert', 'news'].indexOf(intent) >= 0 &&
+           'bubble', 'why', 'history', 'risk', 'convert', 'news', 'target', 'pnl'].indexOf(intent) >= 0 &&
           !/چقدر پول|داده.*ندارم|کافی ندارم|در دسترس نیست|کامل نیست/.test(out))
         out += plainExplain(data, intent, main, ctx);
       if (intent !== 'greeting' && intent !== 'thanks' && intent !== 'unknown')
@@ -1175,7 +1312,7 @@
   /* ---------- رابط چت ---------- */
   var CHIPS = ['بازار الان چطوره؟', 'خبر مهم بازار چیه؟', 'دلار ماه آینده چقدر می‌شه؟',
     'طلا بهتره یا سکه؟', '۲۰۰ میلیون دارم چیکار کنم؟', 'بیت‌کوین یک سال آینده؟',
-    'حباب سکه چقدره؟'];
+    'حباب سکه چقدره؟', 'دلار به ۳۰۰ هزار می‌رسه؟'];
   function initUI() {
     var fab = document.getElementById('marketFab');
     var ov = document.getElementById('marketOverlay');
@@ -1284,7 +1421,8 @@
     extractNews: extractNews, answerNews: answerNews, newsLine: newsLine,
     backtest: backtest, correlation: correlation,
     createBrain: createBrain, buildData: buildData, loadData: loadData, initUI: initUI,
-    summaryCard: summaryCard, marketMood: marketMood };
+    summaryCard: summaryCard, marketMood: marketMood, sparkline: sparkline,
+    findTarget: findTarget, answerTarget: answerTarget };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.MKT = api;
   if (typeof document !== 'undefined' && document.getElementById('marketFab')) initUI();

@@ -15,7 +15,7 @@ ok(widget.includes('طلوع') && widget.includes('غروب'), 'widget sunrise s
 ok(widget.includes('precipitation_probability_max[0]'), 'widget today precip chance');
 ok(!widget.includes('.slice(0,3)'), 'widget full day names');
 ok(widget.includes('rel="manifest"') && widget.includes('icon.svg'), 'widget profile links');
-ok(widget.includes('?v=33') && sw.includes('weather-shell-v33'), 'cache v33');
+ok(widget.includes('?v=34') && sw.includes('weather-shell-v34'), 'cache v33');
 
 /* پروفایل نصب */
 ok(manifest.name === 'نبض | آب‌وهوا و بازار' && manifest.short_name === 'نبض', 'profile name');
