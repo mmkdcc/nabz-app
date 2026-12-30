@@ -2,7 +2,9 @@
    موتور پیش‌بینی چندمدلی (Multi-model ensemble)
    ------------------------------------------------------------
    روش کار:
-   ۱) داده از ۱۰ مدل جهانی Open-Meteo گرفته می‌شود.
+   ۱) داده از ۱۰ مدل جهانی Open-Meteo گرفته می‌شود و با میانگین
+      ۵ آنسامبل (ECMWF IFS/AIFS، Google WeatherNext 3، GEFS، ICON EPS)
+      و ۵۱ عضو آنسامبل ECMWF برای احتمال بارش ساعتی ترکیب می‌شود.
    ۲) هر مدل وزن مهارتی دارد (ECMWF بالاترین) و وزنش با
       افزایش افق پیش‌بینی (lead time) به‌صورت نمایی کم می‌شود؛
       مدل‌های ضعیف‌تر سریع‌تر افت می‌کنند.
@@ -34,6 +36,15 @@
     { id: 'cma_grapes_global',   name: 'GRAPES',       w: 0.40, decay: 190 }
   ];
   var CORE = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'meteofrance_seamless'];
+  /* میانگین آنسامبل‌ها: برای پیش‌بینی ساعتی، میانگین آنسامبل از مدل تکی
+     مهارت بیشتری دارد و پراکندگی‌اش عدم‌قطعیت واقعی را نشان می‌دهد. */
+  var ENS = [
+    { id: 'ecmwf_ifs025_ensemble_mean', name: 'ECMWF ENS', w: 1.00, decay: 420 },
+    { id: 'google_weathernext3_ensemble_mean', name: 'WeatherNext', w: 0.90, decay: 420 },
+    { id: 'ecmwf_aifs025_ensemble_mean', name: 'ECMWF AI ENS', w: 0.85, decay: 420 },
+    { id: 'dwd_icon_eps_ensemble_mean_seamless', name: 'ICON EPS', w: 0.70, decay: 230 },
+    { id: 'ncep_gefs025_ensemble_mean', name: 'GEFS', w: 0.55, decay: 270 }
+  ];
 
   var HOURLY = ['temperature_2m','apparent_temperature','relative_humidity_2m','dew_point_2m',
     'precipitation','precipitation_probability','weather_code','cloud_cover','visibility',
@@ -193,6 +204,94 @@
     }
   }
 
+  function quantile(sorted, q) {
+    if (!sorted.length) return null;
+    var pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  }
+  /* آمار ساعتی از اعضای آنسامبل ECMWF: احتمال واقعی بارش و چندک دما */
+  function memberStats(hourly) {
+    if (!hourly || !Array.isArray(hourly.time)) return null;
+    var tKeys = Object.keys(hourly).filter(function (k) { return /^temperature_2m(_member\d+)?$/.test(k); });
+    var pKeys = Object.keys(hourly).filter(function (k) { return /^precipitation(_member\d+)?$/.test(k); });
+    if (tKeys.length < 10 && pKeys.length < 10) return null;
+    var out = { time: hourly.time, pop: [], tP10: [], tP50: [], tP90: [], precP50: [], precP90: [], n: Math.max(tKeys.length, pKeys.length) };
+    for (var i = 0; i < hourly.time.length; i++) {
+      var ts = tKeys.map(function (k) { return hourly[k][i]; }).filter(function (v) { return v != null && isFinite(v); }).sort(function (a, b) { return a - b; });
+      var ps = pKeys.map(function (k) { return hourly[k][i]; }).filter(function (v) { return v != null && isFinite(v); }).sort(function (a, b) { return a - b; });
+      out.tP10.push(quantile(ts, 0.1)); out.tP50.push(quantile(ts, 0.5)); out.tP90.push(quantile(ts, 0.9));
+      out.precP50.push(quantile(ps, 0.5)); out.precP90.push(quantile(ps, 0.9));
+      out.pop.push(ps.length ? 100 * ps.filter(function (v) { return v >= 0.2; }).length / ps.length : null);
+    }
+    return out;
+  }
+  /* ترکیب آنسامبل با خروجی مدل‌های تکی، ساعت‌به‌ساعت.
+     وزن آنسامبل با افق بیشتر می‌شود؛ احتمال بارش از اعضای واقعی می‌آید. */
+  function applyEnsemble(hourly, raw, leadOf) {
+    if (!hourly) return hourly;
+    var ens = raw._ens && raw._ens.hourly, mem = raw._members;
+    if (!ens && !mem) return hourly;
+    var idxByTime = {};
+    if (ens && Array.isArray(ens.time)) ens.time.forEach(function (t, i) { idxByTime[t] = i; });
+    var memIdx = {};
+    if (mem && Array.isArray(mem.time)) mem.time.forEach(function (t, i) { memIdx[t] = i; });
+    function ensMean(varName, ei, lead) {
+      if (!ens || ei == null) return null;
+      var entries = ENS.map(function (m) {
+        var a = ens[varName + '_' + m.id];
+        return { v: Array.isArray(a) ? a[ei] : null, w: effW(m, lead) };
+      });
+      var st = wStats(entries, varName);
+      return st.n ? st : null;
+    }
+    for (var i = 0; i < hourly.time.length; i++) {
+      var lead = leadOf(i), ei = idxByTime[hourly.time[i]], mi = memIdx[hourly.time[i]];
+      var wEns = 0.35 + 0.25 * (1 - Math.exp(-lead / 72)); /* ۰٫۳۵ تا ۰٫۶۰ */
+      var tEns = ensMean('temperature_2m', ei, lead);
+      if (tEns && hourly.temperature_2m[i] != null)
+        hourly.temperature_2m[i] = (1 - wEns) * hourly.temperature_2m[i] + wEns * tEns.mean;
+      if (mem && mi != null && mem.tP50[mi] != null && hourly.temperature_2m[i] != null)
+        hourly.temperature_2m[i] = 0.85 * hourly.temperature_2m[i] + 0.15 * mem.tP50[mi];
+      var pEns = ensMean('precipitation', ei, lead);
+      if (pEns && hourly.precipitation[i] != null)
+        hourly.precipitation[i] = Math.max(0, 0.5 * hourly.precipitation[i] + 0.5 * pEns.mean);
+      var wnd = ensMean('wind_speed_10m', ei, lead);
+      if (wnd && hourly.wind_speed_10m[i] != null)
+        hourly.wind_speed_10m[i] = 0.7 * hourly.wind_speed_10m[i] + 0.3 * wnd.mean;
+      var cld = ensMean('cloud_cover', ei, lead);
+      if (cld && hourly.cloud_cover[i] != null)
+        hourly.cloud_cover[i] = Math.max(0, Math.min(100, 0.7 * hourly.cloud_cover[i] + 0.3 * cld.mean));
+      /* احتمال بارش ساعتی: سهم اعضای بارشی، معتبرترین برآورد */
+      if (mem && mi != null && mem.pop[mi] != null) {
+        var cur = hourly.precipitation_probability[i];
+        hourly.precipitation_probability[i] = cur == null ? mem.pop[mi]
+          : Math.max(0, Math.min(100, 0.55 * mem.pop[mi] + 0.45 * cur));
+      }
+      /* عدم‌قطعیت کالیبره: پراکندگی مدل‌ها + پهنای آنسامبل */
+      var spreads = [];
+      if (hourly._tempSpread[i] != null) spreads.push(hourly._tempSpread[i]);
+      if (tEns && tEns.std != null) spreads.push(tEns.std);
+      if (ens && ei != null) {
+        var sp = ENS.map(function (m) { var a = ens['temperature_2m_spread_' + m.id]; return Array.isArray(a) ? a[ei] : null; })
+          .filter(function (v) { return v != null && isFinite(v); });
+        if (sp.length) spreads.push(sp.reduce(function (a, b) { return a + b; }, 0) / sp.length);
+      }
+      if (mem && mi != null && mem.tP90[mi] != null && mem.tP10[mi] != null)
+        spreads.push((mem.tP90[mi] - mem.tP10[mi]) / 2.5631);
+      if (spreads.length) hourly._tempSpread[i] =
+        Math.sqrt(spreads.reduce(function (a, b) { return a + b * b; }, 0) / spreads.length);
+      /* سازگاری وضعیت هر ساعت با احتمال و مقدار بارش همان ساعت */
+      var pop = hourly.precipitation_probability[i], prec = hourly.precipitation[i] || 0;
+      var code = hourly.weather_code[i], temp = hourly.temperature_2m[i];
+      if (pop != null && pop >= 60 && prec >= 0.2 && (code == null || SEVERITY[code] < 6))
+        hourly.weather_code[i] = temp != null && temp <= 0.5 ? 71 : (prec >= 2.5 ? 65 : prec >= 0.8 ? 63 : 61);
+      else if (pop != null && pop < 15 && prec < 0.1 && code != null && SEVERITY[code] >= 6 && SEVERITY[code] < 25)
+        hourly.weather_code[i] = (hourly.cloud_cover[i] || 0) >= 70 ? 3 : (hourly.cloud_cover[i] || 0) >= 35 ? 2 : 1;
+    }
+    hourly._ensApplied = true;
+    return hourly;
+  }
+
   function mergeCurrent(raw, models) {
     var cur = raw.current || {};
     var out = { time: cur.time };
@@ -277,7 +376,7 @@
     }
     function leadOfDaily(i) { return i * 24 + 12; }
     var hourly = mergeSection(raw.hourly, HOURLY, models, leadOfHourly);
-    if (hourly) blendPrecipProb(raw, hourly, models, leadOfHourly);
+    if (hourly) { blendPrecipProb(raw, hourly, models, leadOfHourly); applyEnsemble(hourly, raw, leadOfHourly); }
     var daily = reconcileDaily(hourly, mergeSection(raw.daily, DAILY, models, leadOfDaily));
     return {
       current: mergeCurrent(raw, models),
@@ -286,6 +385,7 @@
       utcOffsetSeconds: raw.utc_offset_seconds || 0,
       timezone: raw.timezone || '',
       nModels: countModels(raw) || 1,
+      ensMembers: raw._members ? raw._members.n : 0,
       modelNames: MODELS.filter(function (m) {
         return raw.hourly && Array.isArray(raw.hourly['temperature_2m_' + m.id]);
       }).map(function (m) { return m.name; })
@@ -315,8 +415,22 @@
     });
   }
 
-  /* تلاش پلکانی: ۱۰ مدل → ۴ مدل اصلی → بهترین مدل تکی */
+  /* آنسامبل‌ها موازی با پیش‌بینی اصلی؛ نبودشان خطا نیست */
+  function fetchEnsemble(lat, lon) {
+    var base = 'https://ensemble-api.open-meteo.com/v1/ensemble?latitude=' + lat + '&longitude=' + lon +
+      '&timezone=auto&forecast_days=7';
+    var means = fetchJson(base + '&hourly=temperature_2m,temperature_2m_spread,precipitation,wind_speed_10m,cloud_cover&models=' +
+      ENS.map(function (m) { return m.id; }).join(','), 15000).catch(function () { return null; });
+    var members = fetchJson(base + '&hourly=temperature_2m,precipitation&models=ecmwf_ifs025_ensemble', 15000)
+      .then(function (d) { return memberStats(d && d.hourly); }).catch(function () { return null; });
+    return Promise.all([means, members]).then(function (r) {
+      return { ens: r[0], members: r[1] };
+    });
+  }
+
+  /* تلاش پلکانی: ۱۰ مدل → ۴ مدل اصلی → بهترین مدل تکی؛ آنسامبل موازی */
   function fetchForecast(lat, lon) {
+    var ensP = fetchEnsemble(lat, lon);
     var tiers = [MODELS.map(function (m) { return m.id; }), CORE, null];
     var attempt = function (i) {
       return fetchJson(forecastUrl(lat, lon, tiers[i]), 18000).then(function (d) {
@@ -327,7 +441,11 @@
         throw e;
       });
     };
-    return attempt(0);
+    return Promise.all([attempt(0), ensP]).then(function (r) {
+      if (r[1].ens) r[0]._ens = r[1].ens;
+      if (r[1].members) r[0]._members = r[1].members;
+      return r[0];
+    });
   }
 
   /* nowcast بارش ۱۵ دقیقه‌ای (بهترین تلاش؛ نبودش خطا نیست) */
@@ -351,10 +469,11 @@
   }
 
   var api = {
-    MODELS: MODELS, CORE: CORE, HOURLY: HOURLY, CURRENT: CURRENT, DAILY: DAILY,
+    MODELS: MODELS, CORE: CORE, ENS: ENS, HOURLY: HOURLY, CURRENT: CURRENT, DAILY: DAILY,
     effW: effW, wStats: wStats, circularMean: circularMean, voteCode: voteCode,
     confidence: confidence, merge: merge, reconcileDaily: reconcileDaily, forecastUrl: forecastUrl,
-    fetchForecast: fetchForecast, fetchNowcast: fetchNowcast, fetchAqi: fetchAqi
+    fetchForecast: fetchForecast, fetchEnsemble: fetchEnsemble, memberStats: memberStats,
+    applyEnsemble: applyEnsemble, fetchNowcast: fetchNowcast, fetchAqi: fetchAqi
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.WX = api;
