@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=23">
+<link rel="stylesheet" href="assets/style.css?v=24">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -55,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=23"></script>
-<script src="assets/ui.js?v=23"></script>
-<script src="assets/settings.js?v=23"></script>
-<script src="assets/assistant.js?v=23"></script>
-<script src="assets/search.js?v=23"></script>
-<script src="assets/panel.js?v=23"></script>
+<script src="assets/engine.js?v=24"></script>
+<script src="assets/ui.js?v=24"></script>
+<script src="assets/settings.js?v=24"></script>
+<script src="assets/assistant.js?v=24"></script>
+<script src="assets/search.js?v=24"></script>
+<script src="assets/panel.js?v=24"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -92,6 +92,25 @@ const cacheKey='wx2:'+CITY.lat+','+CITY.lon;
 let lastData=null;
 
 function hourOf(t){return +t.slice(11,13)}
+/* روز/شب از طلوع و غروب واقعی همان تاریخ، نه ساعت ثابت */
+function isDayAt(data,t){
+  const d=data&&data.daily;
+  if(d&&d.sunrise&&d.sunset){
+    const di=d.time.indexOf(t.slice(0,10));
+    if(di>=0&&d.sunrise[di]&&d.sunset[di])
+      return t.slice(11,16)>=d.sunrise[di].slice(11,16)&&t.slice(11,16)<d.sunset[di].slice(11,16)?1:0;
+  }
+  const hr=hourOf(t);return hr>=6&&hr<19?1:0;
+}
+function longestRun(idxs){
+  if(!idxs.length)return idxs;
+  let best=[idxs[0]],run=[idxs[0]];
+  for(let k=1;k<idxs.length;k++){
+    if(idxs[k]-run[run.length-1]<=1)run.push(idxs[k]);
+    else{if(run.length>best.length)best=run;run=[idxs[k]];}
+  }
+  return run.length>best.length?run:best;
+}
 function hm(t){return t?pn(t.slice(11,16)):'—'}
 function dayLabel(dateStr,idx){
   const d=new Date(dateStr+'T12:00:00Z');
@@ -148,7 +167,7 @@ function render(data,opts){
   /* ---------- hero ---------- */
   let html='<div class="hero">'+
     '<div class="hero-city">'+esc(CITY.n)+'</div>'+
-    '<div class="hero-date">'+dateLabel+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time">ساعت <bdi class="clk" dir="ltr">'+hm(cur.time)+'</bdi></span>':'')+'</div>'+
+    '<div class="hero-date">'+dateLabel+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time">ساعت <bdi class="clk" id="heroClock" dir="ltr">'+hm(cur.time)+'</bdi></span>':'')+'</div>'+
     '<div class="hero-main"><div class="hero-icon cond-'+UI.condIcon(cur.weather_code,cur.is_day)+'">'+UI.scene(UI.condIcon(cur.weather_code,cur.is_day))+UI.icon(UI.condIcon(cur.weather_code,cur.is_day))+'</div>'+
     '<div class="hero-temp num">'+fmtT(cur.temperature_2m)+'<sup>°</sup></div></div>'+
     '<div class="hero-cond">'+UI.condName(cur.weather_code)+'</div>'+
@@ -176,7 +195,7 @@ function render(data,opts){
       else if(firstRain===0){txt='هم‌اکنون بارش در جریان است';sub='مجموع ۲ ساعت آینده: '+fmt(total,1)+' میلی‌متر';}
       else{txt='بارش حدود '+pn(firstRain*15)+' دقیقه دیگر شروع می‌شود';sub='مجموع ۲ ساعت آینده: '+fmt(total,1)+' میلی‌متر';}
       const bars=vals.map(v=>'<i style="height:'+Math.max(3,Math.round((v||0)/Math.max(maxV,0.1)*34))+'px;opacity:'+((v||0)>0.05?0.9:0.25)+'"></i>').join('');
-      html+='<section><div class="card nowcast cond-'+UI.precipKind(cur.weather_code,cur.temperature_2m).icon+'">'+UI.icon(UI.precipKind(cur.weather_code,cur.temperature_2m).icon==='snow'?'snow':'rain')+
+      html+='<section><div class="card nowcast cond-'+UI.precipKind(cur.weather_code,cur.temperature_2m).icon+'">'+UI.icon({flake:'snow',bolt:'thunder',drop:'rain'}[UI.precipKind(cur.weather_code,cur.temperature_2m).icon]||'rain')+
         '<div><div class="nc-text">'+txt+'</div><div class="nc-sub">'+sub+'</div></div>'+
         '<div class="nc-bars" aria-hidden="true">'+bars+'</div></div></section>';
     }
@@ -187,7 +206,7 @@ function render(data,opts){
   let hours='';
   for(let k=0;k<H&&nowIdx+k<h.time.length;k++){
     const i=nowIdx+k,hr=hourOf(h.time[i]);
-    const isDay=hr>=6&&hr<19?1:0;
+    const isDay=isDayAt(data,h.time[i]);
     const pop=h.precipitation_probability[i];
     const pk=UI.precipKind(h.weather_code[i],h.temperature_2m[i]);
     hours+='<div class="hour cond-'+UI.condIcon(h.weather_code[i],isDay)+(k===0?' now':'')+'">'+
@@ -203,7 +222,7 @@ function render(data,opts){
     '<div class="precip-chart">'+Array.from({length:24},(_,k)=>{const i=nowIdx+k;if(i>=h.time.length)return '';
       const pop=h.precipitation_probability[i]||0;
       const pk=UI.precipKind(h.weather_code[i],h.temperature_2m[i]);
-      return '<div class="pc'+(pk.icon==='snow'?' snow':'')+'" title="'+pk.label+' '+pn(Math.round(pop))+'٪"><i style="height:'+Math.max(2,pop*0.62)+'px;opacity:'+(pop>=40?1:pop>=15?.65:.3)+'"></i><span>'+(k%4===0?'<bdi class="clk" dir="ltr">'+pn(String(hourOf(h.time[i])).padStart(2,'0'))+':۰۰</bdi>':'')+'</span></div>';}).join('')+
+      return '<div class="pc'+(pk.icon==='flake'?' snow':'')+'" title="'+pk.label+' '+pn(Math.round(pop))+'٪"><i style="height:'+Math.max(2,pop*0.62)+'px;opacity:'+(pop>=40?1:pop>=15?.65:.3)+'"></i><span>'+(k%4===0?'<bdi class="clk" dir="ltr">'+pn(String(hourOf(h.time[i])).padStart(2,'0'))+':۰۰</bdi>':'')+'</span></div>';}).join('')+
     '</div></div></section>';
 
   /* ---------- ۷ روزه ---------- */
@@ -273,13 +292,13 @@ function chartSvg(h,start,count){
   for(let g=0;g<4;g++){
     const v=lo+rg*g/3,y=Y(v);
     grid+='<line x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y.toFixed(1)+'" stroke="var(--line)"/>';
-    labels+='<text x="'+(PL-6)+'" y="'+(y+3).toFixed(1)+'" fill="var(--muted)" font-size="11" font-weight="600" text-anchor="end">'+Math.round(v)+'°</text>';
+    labels+='<text x="'+(PL-6)+'" y="'+(y+3).toFixed(1)+'" fill="var(--muted)" font-size="11" font-weight="600" text-anchor="end">'+pn(Math.round(v))+'°</text>';
   }
   idx.forEach((hi2,i)=>{
     if(i%4===0)labels+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">'+pn(String(hourOf(h.time[hi2])).padStart(2,'0'))+':۰۰'+'</text>';
     if(i%4===0){
       dots+='<circle class="chart-dot" cx="'+X(i).toFixed(1)+'" cy="'+Y(temps[i]).toFixed(1)+'" r="3" fill="var(--accent)"/>';
-      dots+='<text x="'+X(i).toFixed(1)+'" y="'+(Y(temps[i])-10).toFixed(1)+'" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">'+Math.round(temps[i])+'°</text>';
+      dots+='<text x="'+X(i).toFixed(1)+'" y="'+(Y(temps[i])-10).toFixed(1)+'" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">'+pn(Math.round(temps[i]))+'°</text>';
     }
   });
   return '<div class="chart-legend"><span><i style="background:var(--accent)"></i>دمای پیش‌بینی</span>'+
@@ -304,7 +323,8 @@ function dayBody(data,di,idxs){
   if(gust!=null&&gust>=35)parts.push('تندباد تا <b>'+fmtW(gust)+' کیلومتر بر ساعت</b>');
   const good=idxs.filter(i=>{const hr=hourOf(h.time[i]);
     return hr>=7&&hr<=19&&(h.precipitation_probability[i]||0)<20&&h.temperature_2m[i]>=17&&h.temperature_2m[i]<=29;});
-  if(good.length)parts.push('بهترین زمان بیرون رفتن: <b>'+pn(hourOf(h.time[good[0]]))+' تا '+pn(hourOf(h.time[good[good.length-1]]))+'</b>');
+  const goodRun=longestRun(good);
+  if(goodRun.length)parts.push('بهترین زمان بیرون رفتن: <b>'+pn(hourOf(h.time[goodRun[0]]))+' تا '+pn(hourOf(h.time[goodRun[goodRun.length-1]]))+'</b>');
   const facts=[
     ['طلوع خورشید',hm(d.sunrise[di])],['غروب خورشید',hm(d.sunset[di])],
     ['شاخص UV بیشینه',d.uv_index_max[di]!=null?fmt(d.uv_index_max[di],1)+' • '+UI.uvLabel(d.uv_index_max[di]):'—'],
@@ -314,7 +334,7 @@ function dayBody(data,di,idxs){
   ].map(([l,v])=>'<div class="fact"><div class="f-l">'+l+'</div><div class="f-v num">'+v+'</div></div>').join('');
   const mini=idxs.filter((_,k)=>k%2===0).map(i=>{
     const hr=hourOf(h.time[i]),pp=h.precipitation_probability[i];
-    return '<div class="mh cond-'+UI.condIcon(h.weather_code[i],hr>=6&&hr<19?1:0)+'"><bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi><b class="num">'+fmtT(h.temperature_2m[i])+'°</b>'+
+    return '<div class="mh cond-'+UI.condIcon(h.weather_code[i],isDayAt(data,h.time[i]))+'"><bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi><b class="num">'+fmtT(h.temperature_2m[i])+'°</b>'+
       '<span class="mh-pop" title="'+UI.precipKind(h.weather_code[i],h.temperature_2m[i]).label+'">'+(pp!=null&&pp>=10?UI.icon(UI.precipKind(h.weather_code[i],h.temperature_2m[i]).icon)+pn(Math.round(pp))+'٪':'&nbsp;')+'</span></div>';
   }).join('');
   return '<p class="day-summary">'+parts.join(' • ')+'.</p>'+
@@ -334,7 +354,7 @@ function tiles(data,nowIdx,aqi){
     WXA.clothing(cur.apparent_temperature,popToday,cur.wind_gusts_10m,h.uv_index[i])+'</span>','');
   const goodH=Array.from({length:24},(_,k)=>nowIdx+k).filter(j=>j<h.time.length&&(h.precipitation_probability[j]||0)<25&&h.temperature_2m[j]>=12&&h.temperature_2m[j]<=30);
   out+=tile('sun','شاخص فعالیت بیرون',goodH.length?pn(goodH.length)+' <small>ساعت مناسب</small>':'—',
-    goodH.length?'بهترین بازه: ساعت '+pn(h.time[goodH[0]].slice(11,16))+' تا '+pn(h.time[goodH[goodH.length-1]].slice(11,16)):'امروز شرایط بیرون ایده‌آل نیست');
+    (function(){const gr=longestRun(goodH);return gr.length?'بهترین بازه پیوسته: ساعت '+pn(h.time[gr[0]].slice(11,16))+' تا '+pn(h.time[gr[gr.length-1]].slice(11,16)):'امروز شرایط بیرون ایده‌آل نیست';})());
   const lo24=Math.min(...Array.from({length:24},(_,k)=>h.temperature_2m[nowIdx+k]).filter(v=>v!=null));
   if(lo24<=2)out+=tile('snow','هشدار یخبندان',fmtT(lo24)+'°','کمینه ۲۴ ساعت آینده؛ مراقب یخ‌زدگی باش');
   out+=tile('thermo','دمای احساسی',fmtT(cur.apparent_temperature)+'°',
@@ -387,7 +407,7 @@ document.getElementById('refreshBtn').addEventListener('click',async function(){
 try{localStorage.removeItem('wx-chat')}catch(_){}
 window.__asChat=[];
 function asSave(){window.__asChat=window.__asChat.slice(-40)}
-let asBusy=false;
+let asBusy=false;let asGen=0;
 function asRichText(t){
   return esc(t).replace(/([۰-۹]{2}:[۰-۹]{2}|[۰-۹]+(?:٫[۰-۹]+)?(?:٪| درجه| کیلومتر بر ساعت| میلی‌متر| هکتوپاسکال)?)/g,'<b class="num" dir="ltr">$1</b>');
 
@@ -395,7 +415,7 @@ function asRichText(t){
 function asHoursHtml(hours){
   if(!hours||!hours.length)return '';
   return '<div class="as-hours">'+hours.map(x=>{
-    const isDay=x.hour>=6&&x.hour<19?1:0;
+    const isDay=lastData&&x.date?isDayAt(lastData,x.date+'T'+String(x.hour).padStart(2,'0')+':00'):(x.hour>=6&&x.hour<19?1:0);
     return '<div class="as-hour cond-'+UI.condIcon(x.code,isDay)+'"><div class="ah-t"><bdi class="clk" dir="ltr">'+x.time+'</bdi></div>'+
       '<div class="ah-i">'+UI.icon(UI.condIcon(x.code,isDay))+'</div>'+
       '<div class="ah-v num">'+fmtT(x.temp)+'°</div>'+
@@ -421,7 +441,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=23').then(()=>load('assets/semantic.js?v=23'));
+  __semPromise=load('assets/semantic-model.js?v=24').then(()=>load('assets/semantic.js?v=24'));
   return __semPromise;
 }
 function askAssistant(q){
@@ -438,8 +458,10 @@ function askAssistant(q){
   typing.innerHTML='<div class="as-mini">'+UI.icon('robot')+'</div>'+
     '<div class="as-msg bot as-typing" aria-label="دستیار داره می‌نویسه"><i></i><i></i><i></i></div>';
   box.appendChild(typing);asScroll(box);
+  const gen=asGen;
   loadSemantic().then(()=>{const rich=WXA.answerRich(q,lastData,CITY.n.split('،')[0],{aqi:window.__wxAqi,history:window.__asChat.slice(0,-1)});
   setTimeout(()=>{
+    if(gen!==asGen)return; /* گفتگو وسط کار پاک شده؛ جواب قدیمی برنگردد */
     typing.remove();
     const reply={role:'bot',text:rich.text,hours:rich.hours};
     window.__asChat.push(reply);asSave();
@@ -457,7 +479,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('as-chip'))askAssistant(e.target.textContent);
   if(e.target.id==='asClear'){
-    window.__asChat=[];asSave();asBusy=false;
+    window.__asChat=[];asSave();asBusy=false;asGen++;const sd=document.getElementById('asSend');if(sd)sd.disabled=false;
     const box=document.getElementById('asMsgs');if(box)box.innerHTML=asEmptyHtml();
     const inp=document.getElementById('asInput');if(inp)inp.focus();
   }
@@ -521,6 +543,13 @@ document.addEventListener('keydown',e=>{
 })();
 
 load();
+/* ساعت شهر زنده می‌ماند؛ از اختلاف ساعت شهر با UTC حساب می‌شود */
+setInterval(()=>{
+  const el=document.getElementById('heroClock');
+  if(!el||!lastData)return;
+  const off=(lastData.utcOffsetSeconds||0)*1000;
+  el.textContent=pn(new Date(Date.now()+off).toISOString().slice(11,16));
+},20000);
 /* برگشت به تب بعد از مدتی: اگر داده کهنه شده، بی‌صدا تازه شود */
 let __lastLoad=Date.now();
 const __origLoad=load;

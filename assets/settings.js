@@ -48,9 +48,9 @@
   function resolvedTheme(s) {
     s = s || store.get();
     if (s.theme === 'light' || s.theme === 'dark') return s.theme;
-    var h = new Date().getHours();
+    /* خودکار یعنی دقیقاً تم سیستم؛ ساعت نباید انتخاب سیستم را خنثی کند */
     var prefersDark = global.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-    return (h >= 19 || h < 6 || prefersDark && h >= 17) ? 'dark' : 'light';
+    return prefersDark ? 'dark' : 'light';
   }
   function applyTheme(s) {
     if (typeof document === 'undefined') return;
@@ -93,21 +93,25 @@
       for (var k = 0; k < count && start + k < h.time.length; k++) idx.push(start + k);
       return idx;
     };
-    var hourLabel = function (i) { return h.time[i].slice(11, 16); };
+    var pn = function (x) { return String(x).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); };
+    var hourLabel = function (i) { return pn(h.time[i].slice(11, 16)); };
     var isRain = function (c) { return (c >= 51 && c <= 67) || (c >= 80 && c <= 82); };
     var isSnow = function (c) { return (c >= 71 && c <= 77) || c === 85 || c === 86; };
     var isStorm = function (c) { return c >= 95; };
 
     if (n.rain) {
       var ri = next(12).find(function (i) {
-        return (h.precipitation_probability[i] || 0) >= n.rainProb || isRain(h.weather_code[i]);
+        return (h.precipitation_probability[i] || 0) >= n.rainProb ||
+          (isRain(h.weather_code[i]) && (h.precipitation[i] || 0) >= 0.5);
       });
       if (ri != null) out.push({ id: 'rain', title: '🌧️ بارش در راه است',
         body: 'از حدود ساعت ' + hourLabel(ri) + ' احتمال بارش ' +
-          Math.round(h.precipitation_probability[ri] || 0) + '٪ است.' });
+          pn(Math.round(h.precipitation_probability[ri] || 0)) + '٪ است.' });
     }
     if (n.snow) {
-      var si = next(24).find(function (i) { return isSnow(h.weather_code[i]); });
+      var si = next(24).find(function (i) {
+        return isSnow(h.weather_code[i]) && (h.precipitation_probability[i] || 0) >= 30;
+      });
       if (si != null) out.push({ id: 'snow', title: '❄️ برف در پیش است',
         body: 'از حدود ساعت ' + hourLabel(si) + ' بارش برف پیش‌بینی می‌شود.' });
     }
@@ -119,24 +123,24 @@
     if (n.wind) {
       var wi = next(24).find(function (i) { return (h.wind_gusts_10m[i] || 0) >= n.windKmh; });
       if (wi != null) out.push({ id: 'wind', title: '💨 باد شدید',
-        body: 'تندباد تا ' + Math.round(h.wind_gusts_10m[wi]) + ' کیلومتر بر ساعت، حدود ساعت ' + hourLabel(wi) + '.' });
+        body: 'تندباد تا ' + pn(Math.round(h.wind_gusts_10m[wi])) + ' کیلومتر بر ساعت، حدود ساعت ' + hourLabel(wi) + '.' });
     }
     var temps24 = next(24).map(function (i) { return h.temperature_2m[i]; }).filter(function (v) { return v != null; });
     if (temps24.length) {
       var hi = Math.max.apply(null, temps24), lo = Math.min.apply(null, temps24);
       if (n.heat && hi >= n.heatC) out.push({ id: 'heat', title: '🥵 گرمای شدید',
-        body: 'دما در ۲۴ ساعت آینده تا ' + Math.round(hi) + ' درجه می‌رسد؛ آب کافی بنوش.' });
+        body: 'دما در ۲۴ ساعت آینده تا ' + pn(Math.round(hi)) + ' درجه می‌رسد؛ آب کافی بنوش.' });
       if (n.cold && lo <= n.coldC) out.push({ id: 'cold', title: '🥶 سرمای شدید',
-        body: 'دما در ۲۴ ساعت آینده تا ' + Math.round(lo) + ' درجه پایین می‌آید.' });
-      if (n.frost && lo <= 2 && lo > n.coldC) out.push({ id: 'frost', title: '🧊 هشدار یخبندان',
-        body: 'کمینه دما ' + Math.round(lo) + ' درجه است؛ احتمال یخ‌زدگی سطح‌ها و گیاهان.' });
+        body: 'دما در ۲۴ ساعت آینده تا ' + pn(Math.round(lo)) + ' درجه پایین می‌آید.' });
+      if (n.frost && lo <= 2 && !(n.cold && lo <= n.coldC)) out.push({ id: 'frost', title: '🧊 هشدار یخبندان',
+        body: 'کمینه دما ' + pn(Math.round(lo)) + ' درجه است؛ احتمال یخ‌زدگی سطح‌ها و گیاهان.' });
       if (n.tempSwing && hi - lo >= n.swingC) out.push({ id: 'swing', title: '🌡️ تغییر ناگهانی دما',
-        body: 'دامنه دمای ۲۴ ساعت آینده ' + Math.round(hi - lo) + ' درجه است (' +
-          Math.round(lo) + ' تا ' + Math.round(hi) + ' درجه).' });
+        body: 'دامنه دمای ۲۴ ساعت آینده ' + pn(Math.round(hi - lo)) + ' درجه است (' +
+          pn(Math.round(lo)) + ' تا ' + pn(Math.round(hi)) + ' درجه).' });
     }
     if (n.aqi && aqi && aqi.us_aqi != null && aqi.us_aqi >= n.aqiMax)
       out.push({ id: 'aqi', title: '😷 کیفیت هوای بد',
-        body: 'شاخص کیفیت هوا ' + Math.round(aqi.us_aqi) + ' است؛ فعالیت سنگین در فضای باز را کم کن.' });
+        body: 'شاخص کیفیت هوا ' + pn(Math.round(aqi.us_aqi)) + ' است؛ فعالیت سنگین در فضای باز را کم کن.' });
     return out;
   }
 
@@ -183,5 +187,13 @@
     inQuietHours: inQuietHours, evaluateAlerts: evaluateAlerts, notify: notify, checkAlerts: checkAlerts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.WXS = api;
-  if (typeof document !== 'undefined') applyTheme();
+  if (typeof document !== 'undefined') {
+    applyTheme();
+    if (global.matchMedia) {
+      var mq = matchMedia('(prefers-color-scheme: dark)');
+      var onSys = function () { if (store.get().theme === 'auto') applyTheme(); };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
+    }
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

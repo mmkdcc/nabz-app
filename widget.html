@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=23">
+<link rel="stylesheet" href="assets/style.css?v=24">
 <style>
   body{background:transparent;min-height:auto}
   .w{margin:0 auto;padding:10px}
@@ -48,25 +48,26 @@
     <div class="w-days" id="days"></div>
   </a>
 </div>
-<script src="assets/engine.js?v=23"></script>
-<script src="assets/ui.js?v=23"></script>
-<script src="assets/settings.js?v=23"></script>
+<script src="assets/engine.js?v=24"></script>
+<script src="assets/ui.js?v=24"></script>
+<script src="assets/settings.js?v=24"></script>
 <script>
 'use strict';
 /* پارامترها: ?name=تهران&lat=35.69&lon=51.39&size=compact|medium|wide&theme=light|dark|auto&unit=c|f&refresh=15 */
 const p=new URLSearchParams(location.search);
 const saved=WXS.store.get();
 const PIN=(saved.pinnedCities&&saved.pinnedCities[0])||saved.defaultCity;
+const num=(v,fb)=>{const x=parseFloat(v);return Number.isFinite(x)?x:fb;};
 const CITY={
   n:p.get('name')||(PIN&&PIN.n)||'تهران',
-  lat:parseFloat(p.get('lat'))||(PIN&&PIN.lat)||35.6892,
-  lon:parseFloat(p.get('lon'))||(PIN&&PIN.lon)||51.389
+  lat:num(p.get('lat'),PIN?PIN.lat:35.6892),
+  lon:num(p.get('lon'),PIN?PIN.lon:51.389)
 };
 const size=['compact','medium','wide'].includes(p.get('size'))?p.get('size'):'medium';
 document.getElementById('w').className='w '+size;
 const theme=p.get('theme');
 if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;
-const unit=p.get('unit')==='f'?'f':'c';
+const unit=p.get('unit')==='f'||p.get('unit')==='c'?p.get('unit'):(saved.tempUnit||'c');
 const fmtT=v=>UI.fmt(unit==='f'&&v!=null?v*9/5+32:v);
 document.getElementById('city').textContent=CITY.n;
 document.getElementById('card').href='weather.html?name='+encodeURIComponent(CITY.n)+'&lat='+CITY.lat+'&lon='+CITY.lon;
@@ -74,12 +75,23 @@ document.getElementById('icon').innerHTML=UI.icon('cloudSun');
 const DN=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
 async function load(){
   try{
-    const raw=await WX.fetchForecast(CITY.lat,CITY.lon);
+    let raw=null,stale=false;
+    try{const cc=JSON.parse(localStorage.getItem('wx2:'+CITY.lat+','+CITY.lon)||'null');
+      if(cc&&cc.raw&&Date.now()-cc.t<15*60*1000)raw=cc.raw;}catch(_){}
+    if(!raw){
+      try{raw=await WX.fetchForecast(CITY.lat,CITY.lon);
+        try{localStorage.setItem('wx2:'+CITY.lat+','+CITY.lon,JSON.stringify({t:Date.now(),raw}))}catch(_){}
+      }catch(e){
+        try{const cc=JSON.parse(localStorage.getItem('wx2:'+CITY.lat+','+CITY.lon)||'null');
+          if(cc&&cc.raw){raw=cc.raw;stale=true;}}catch(_){}
+        if(!raw)throw e;
+      }
+    }
     const d=WX.merge(raw),cur=d.current;
     document.getElementById('icon').innerHTML=UI.icon(UI.condIcon(cur.weather_code,cur.is_day));
     document.getElementById('temp').textContent=fmtT(cur.temperature_2m)+'°';
     document.getElementById('cond').textContent=UI.condName(cur.weather_code)+' • احساس '+fmtT(cur.apparent_temperature)+'°';
-    document.getElementById('badge').textContent='زنده • '+UI.pn(d.nModels)+' مدل';
+    document.getElementById('badge').textContent=(stale?'داده ذخیره‌شده • ':'زنده • ')+UI.pn(d.nModels)+' مدل';
     document.getElementById('meta').innerHTML=
       '<span>بیشینه <b>'+fmtT(d.daily.temperature_2m_max[0])+'°</b></span>'+
       '<span>کمینه <b>'+fmtT(d.daily.temperature_2m_min[0])+'°</b></span>'+
