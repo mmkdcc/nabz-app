@@ -161,7 +161,8 @@
     if (bar && !document.getElementById('settingsBtn')) {
       var btn = document.createElement('button');
       btn.className = 'icon-btn'; btn.id = 'settingsBtn'; btn.type = 'button';
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span class="lbl">تنظیمات</span>';
+      btn.setAttribute('aria-label','تنظیمات');
+      btn.innerHTML = UI.icon('gear') + '<span class="lbl">تنظیمات</span>';
       btn.addEventListener('click', open);
       bar.appendChild(btn);
     }

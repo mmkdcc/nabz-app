@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=17">
+<link rel="stylesheet" href="assets/style.css?v=18">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -55,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=17"></script>
-<script src="assets/ui.js?v=17"></script>
-<script src="assets/settings.js?v=17"></script>
-<script src="assets/assistant.js?v=17"></script>
-<script src="assets/search.js?v=17"></script>
-<script src="assets/panel.js?v=17"></script>
+<script src="assets/engine.js?v=18"></script>
+<script src="assets/ui.js?v=18"></script>
+<script src="assets/settings.js?v=18"></script>
+<script src="assets/assistant.js?v=18"></script>
+<script src="assets/search.js?v=18"></script>
+<script src="assets/panel.js?v=18"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -148,7 +148,7 @@ function render(data,opts){
   let html='<div class="hero">'+
     '<div class="hero-city">'+esc(CITY.n)+'</div>'+
     '<div class="hero-date">'+dateLabel+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time">ساعت <bdi class="clk" dir="ltr">'+hm(cur.time)+'</bdi></span>':'')+'</div>'+
-    '<div class="hero-main"><div class="hero-icon cond-'+UI.condIcon(cur.weather_code,cur.is_day)+'">'+UI.icon(UI.condIcon(cur.weather_code,cur.is_day))+'</div>'+
+    '<div class="hero-main"><div class="hero-icon cond-'+UI.condIcon(cur.weather_code,cur.is_day)+'">'+UI.scene(UI.condIcon(cur.weather_code,cur.is_day))+UI.icon(UI.condIcon(cur.weather_code,cur.is_day))+'</div>'+
     '<div class="hero-temp num">'+fmtT(cur.temperature_2m)+'<sup>°</sup></div></div>'+
     '<div class="hero-cond">'+UI.condName(cur.weather_code)+'</div>'+
     '<div class="hero-sub">احساس <b>'+fmtT(cur.apparent_temperature)+'°</b>'+
@@ -188,19 +188,21 @@ function render(data,opts){
     const i=nowIdx+k,hr=hourOf(h.time[i]);
     const isDay=hr>=6&&hr<19?1:0;
     const pop=h.precipitation_probability[i];
+    const pk=UI.precipKind(h.weather_code[i],h.temperature_2m[i]);
     hours+='<div class="hour'+(k===0?' now':'')+'">'+
       '<div class="h-time">'+(k===0?'اکنون':'<bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi>')+'</div>'+
       '<div class="h-icon">'+UI.icon(UI.condIcon(h.weather_code[i],isDay))+'</div>'+
       '<div class="h-temp num">'+fmtT(h.temperature_2m[i])+'°</div>'+
-      '<div class="h-pop">'+(pop!=null&&pop>=10?pn(Math.round(pop))+'٪':'')+'</div></div>';
+      '<div class="h-pop" title="'+pk.label+'" aria-label="'+pk.label+' '+(pop!=null?pn(Math.round(pop))+'٪':'')+'">'+(pop!=null&&pop>=10?UI.icon(pk.icon)+'<span>'+pk.short+' '+pn(Math.round(pop))+'٪</span>':'')+'</div></div>';
   }
-  html+='<section><div class="sec-head"><h2>۲۴ ساعت آینده</h2><span class="hint">دما و احتمال بارش</span></div>'+
+  html+='<section><div class="sec-head"><h2>۲۴ ساعت آینده</h2><span class="hint">دما و احتمال بارش؛ درصد یعنی احتمال باران یا برف همان ساعت</span></div>'+
     '<div class="hourly-scroll"><div class="hourly">'+hours+'</div></div>'+
     '<div class="card chart-card">'+chartSvg(h,nowIdx,H)+'</div>'+
-    '<div class="card chart-card" style="margin-top:10px"><div class="chart-legend"><span><i style="background:var(--rain)"></i>احتمال بارش ساعتی (٪)</span></div>'+
+    '<div class="card chart-card" style="margin-top:10px"><div class="chart-legend"><span><i style="background:var(--rain)"></i>احتمال بارش ساعتی (٪)؛ آبی باران، روشن برف</span></div>'+
     '<div class="precip-chart">'+Array.from({length:24},(_,k)=>{const i=nowIdx+k;if(i>=h.time.length)return '';
       const pop=h.precipitation_probability[i]||0;
-      return '<div class="pc" title="'+pn(Math.round(pop))+'٪"><i style="height:'+Math.max(2,pop*0.62)+'px;opacity:'+(pop>=40?1:pop>=15?.65:.3)+'"></i><span>'+(k%4===0?'<bdi class="clk" dir="ltr">'+pn(String(hourOf(h.time[i])).padStart(2,'0'))+':۰۰</bdi>':'')+'</span></div>';}).join('')+
+      const pk=UI.precipKind(h.weather_code[i],h.temperature_2m[i]);
+      return '<div class="pc'+(pk.icon==='snow'?' snow':'')+'" title="'+pk.label+' '+pn(Math.round(pop))+'٪"><i style="height:'+Math.max(2,pop*0.62)+'px;opacity:'+(pop>=40?1:pop>=15?.65:.3)+'"></i><span>'+(k%4===0?'<bdi class="clk" dir="ltr">'+pn(String(hourOf(h.time[i])).padStart(2,'0'))+':۰۰</bdi>':'')+'</span></div>';}).join('')+
     '</div></div></section>';
 
   /* ---------- ۷ روزه ---------- */
@@ -220,7 +222,7 @@ function render(data,opts){
         '<button type="button" class="day-head" aria-expanded="'+(di===0)+'">'+
         '<span class="d-name">'+name+'<small>'+sub+'</small></span>'+
         '<span class="d-icon">'+UI.icon(UI.condIcon(d.weather_code[di],1))+'</span>'+
-        '<span class="d-pop">'+(pop!=null&&pop>=10?pn(Math.round(pop))+'٪':'')+'</span>'+
+        '<span class="d-pop" title="'+UI.precipKind(d.weather_code[di],lo).label+'">'+(pop!=null&&pop>=10?UI.icon(UI.precipKind(d.weather_code[di],lo).icon)+UI.precipKind(d.weather_code[di],lo).short+' '+pn(Math.round(pop))+'٪':'')+'</span>'+
         '<span class="d-range"><span class="lo num">'+fmtT(lo)+'°</span>'+
         '<span class="range-track"><span class="range-fill" style="left:'+left+'%;width:'+width+'%"></span></span>'+
         '<span class="hi num">'+fmtT(hi)+'°</span></span>'+
@@ -313,7 +315,7 @@ function dayBody(data,di,idxs){
   const mini=idxs.filter((_,k)=>k%2===0).map(i=>{
     const hr=hourOf(h.time[i]),pp=h.precipitation_probability[i];
     return '<div class="mh"><bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi><b class="num">'+fmtT(h.temperature_2m[i])+'°</b>'+
-      '<span class="mh-pop">'+(pp!=null&&pp>=10?pn(Math.round(pp))+'٪':'&nbsp;')+'</span></div>';
+      '<span class="mh-pop" title="'+UI.precipKind(h.weather_code[i],h.temperature_2m[i]).label+'">'+(pp!=null&&pp>=10?UI.icon(UI.precipKind(h.weather_code[i],h.temperature_2m[i]).icon)+UI.precipKind(h.weather_code[i],h.temperature_2m[i]).short+' '+pn(Math.round(pp))+'٪':'&nbsp;')+'</span></div>';
   }).join('');
   return '<p class="day-summary">'+parts.join(' • ')+'.</p>'+
     '<div class="day-facts">'+facts+'</div>'+
@@ -397,7 +399,7 @@ function asHoursHtml(hours){
     return '<div class="as-hour"><div class="ah-t"><bdi class="clk" dir="ltr">'+x.time+'</bdi></div>'+
       '<div class="ah-i">'+UI.icon(UI.condIcon(x.code,isDay))+'</div>'+
       '<div class="ah-v num">'+fmtT(x.temp)+'°</div>'+
-      '<div class="ah-p num">'+(x.pop!=null&&x.pop>=10?pn(Math.round(x.pop))+'٪':'')+'</div></div>';
+      '<div class="ah-p num" title="'+UI.precipKind(x.code,x.temp).label+'">'+(x.pop!=null&&x.pop>=10?UI.icon(UI.precipKind(x.code,x.temp).icon)+'<span>'+UI.precipKind(x.code,x.temp).short+' '+pn(Math.round(x.pop))+'٪</span>':'')+'</div></div>';
   }).join('')+'</div>';
 }
 function asRowHtml(m){
@@ -419,7 +421,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=17').then(()=>load('assets/semantic.js?v=17'));
+  __semPromise=load('assets/semantic-model.js?v=18').then(()=>load('assets/semantic.js?v=18'));
   return __semPromise;
 }
 function askAssistant(q){
