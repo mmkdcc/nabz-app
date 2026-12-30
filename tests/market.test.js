@@ -38,7 +38,30 @@ function fixture() {
       bub_sekkeh: { value: 9000000, date: 1798599618 } } },
     btc: { ok: true, v: btc }, eth: { ok: true, v: eth },
     kraken: { ok: true, v: { result: { XXBTZUSD: { c: ['54000'] }, XETHZUSD: { c: ['2900'] } } } },
-    fng: { ok: true, v: { data: [{ value: '18', value_classification: 'Extreme Fear' }] } }
+    fng: { ok: true, v: { data: [{ value: '18', value_classification: 'Extreme Fear' }] } },
+    newsGdelt: { ok: true, v: { articles: [
+      { title: 'US announces new sanctions on Iran oil exports', url: 'https://example.com/a',
+        domain: 'reuters.com', seendate: new Date(Date.now() - 3600e3).toISOString()
+          .replace(/[-:]/g, '').replace(/\.\d{3}/, '') },
+      { title: 'Gold rises as safe haven demand grows amid war risk', url: 'https://example.com/b',
+        domain: 'bloomberg.com', seendate: new Date(Date.now() - 2 * 3600e3).toISOString()
+          .replace(/[-:]/g, '').replace(/\.\d{3}/, '') }
+    ] } },
+    newsFa: { ok: true, v: { items: [
+      { title: 'تشدید تحریم ایران و کاهش صادرات نفت - خبرگزاری مهر',
+        link: 'https://example.com/c', author: 'خبرگزاری مهر',
+        pubDate: new Date(Date.now() - 3 * 3600e3).toISOString(), description: '' }
+    ] } },
+    newsCrypto: { ok: true, v: { articles: [
+      { title: 'Bitcoin ETF record inflows as buyers return', link: 'https://example.com/d',
+        source: 'CoinDesk', pubDate: new Date(Date.now() - 1800e3).toISOString(),
+        description: '', credibility: 0.9 }
+    ] } },
+    newsFx: { ok: true, v: { articles: [
+      { title: 'Federal Reserve rate cut hopes lift gold', url: 'https://example.com/e',
+        publisher: 'CNBC', publishedAt: new Date(Date.now() - 4 * 3600e3).toISOString(),
+        summary: '', sentiment: 'positive' }
+    ] } }
   });
 }
 const data = fixture();
@@ -126,9 +149,9 @@ const html = fs.readFileSync(path.join(root, 'weather.html'), 'utf8');
 ok(/\.market-fab\{bottom:calc\(92px/.test(css), 'yellow fab above blue');
 ok(/#ffd94d|#f5b301/.test(css), 'yellow fab color');
 ok(html.indexOf('marketFab') > html.indexOf('robotFab'), 'market fab in page');
-ok(/market-history\.js\?v=30/.test(html) && /market\.js\?v=30/.test(html), 'lazy load market');
+ok(/market-history\.js\?v=31/.test(html) && /market\.js\?v=31/.test(html), 'lazy load market');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-ok(sw.includes('weather-shell-v30'), 'sw v27');
+ok(sw.includes('weather-shell-v31'), 'sw v27');
 ok(!sw.includes('market.js'), 'market not precached (light)');
 
 
@@ -208,13 +231,13 @@ ok(/دلار دیجیتال/.test(a), 'tether-dollar same underlying');
   const plain = h => h.replace(/<[^>]+>/g, '');
   a = MKT.createBrain().ask(data, 'بازار الان چطوره؟');
   ok(/حال‌وهوای بازار/.test(a), 'overview mood line');
-  ok(plain(a).length < 900, 'overview decluttered: ' + plain(a).length);
+  ok(plain(a).length < 1150, 'overview decluttered: ' + plain(a).length);
   a = MKT.createBrain().ask(data, 'دلار ماه آینده چقدر می‌شه؟');
-  ok(plain(a).length < 520, 'forecast decluttered: ' + plain(a).length);
+  ok(plain(a).length < 820, 'forecast decluttered: ' + plain(a).length);
   a = MKT.createBrain().ask(data, '۲۰۰ میلیون دارم یک سال ریسک متوسط');
-  ok(plain(a).length < 800, 'advice decluttered: ' + plain(a).length);
+  ok(plain(a).length < 1050, 'advice decluttered: ' + plain(a).length);
   const card = MKT.summaryCard(data);
-  ok(/خلاصه بازار/.test(card) && /دلار/.test(card) && plain(card).length < 320,
+  ok(/خلاصه بازار/.test(card) && /دلار/.test(card) && plain(card).length < 620,
     'summary card compact');
   ok(MKT.summaryCard(down) === '', 'summary card empty without live data');
 }
@@ -237,4 +260,66 @@ ok(/دلار دیجیتال/.test(a), 'tether-dollar same underlying');
   ok(!/getElementById\('asInput'\)\.focus/.test(html),
     'weather chat no autofocus keyboard');
 }
+
+/* اخبار زنده v31: منبع، زمان، سنتیمنت محدود و اثر واقعی روی پیش‌بینی */
+{
+  ok(data.news && data.news.items.length >= 4, 'news items extracted');
+  ok(data.news.signals.dollar.count >= 2 && data.news.signals.dollar.score > 0,
+    'sanctions news positive for dollar');
+  ok(data.news.signals.geram18.score > 0, 'gold news positive');
+  ok(data.news.signals.btc.score > 0, 'crypto ETF news positive');
+  const base = MKT.forecast(data.series.dollar, 30);
+  const withNews = MKT.forecastFor(data, 'dollar', 30);
+  ok(withNews.median > base.median, 'news moves forecast median');
+  ok(Math.abs(withNews.newsAdj) <= 0.025, 'news adjustment capped');
+  a = MKT.createBrain().ask(data, 'خبر مهم بازار چیه؟');
+  ok(/مهم‌ترین خبرهای اثرگذار/.test(a) && /reuters|مهر/.test(a) && /پیش/.test(a),
+    'news answer with source and time');
+  ok(/یعنی چی؟/.test(a), 'news plain explain');
+  a = MKT.createBrain().ask(data, 'دلار ماه آینده چقدر می‌شه؟');
+  ok(/خبر اثرگذار/.test(a) && /اثرش روی دلار مثبته/.test(a),
+    'forecast names affecting news');
+  const agree = MKT.analyzeNews([
+    { title: 'Iran nuclear agreement reached and sanctions lifted',
+      source: 'Reuters', ts: new Date().toISOString(), url: 'https://example.com/x' },
+    { title: 'Ceasefire agreement lowers Iran risk', source: 'BBC',
+      ts: new Date().toISOString(), url: 'https://example.com/y' }
+  ]);
+  ok(agree.signals.dollar.score < 0, 'agreement news negative for dollar');
+  const oldNews = MKT.analyzeNews([
+    { title: 'New sanctions on Iran oil exports', source: 'Reuters',
+      ts: new Date(Date.now() - 10 * 86400e3).toISOString() }
+  ]);
+  ok(oldNews.items.length === 0 && oldNews.signals.dollar.count === 0,
+    'stale news ignored');
+  const dup = MKT.analyzeNews([
+    { title: 'New sanctions on Iran oil exports', source: 'Reuters',
+      ts: new Date().toISOString() },
+    { title: 'New sanctions on Iran oil exports', source: 'Unknown',
+      ts: new Date().toISOString() }
+  ]);
+  ok(dup.items.length === 1, 'duplicate news deduped');
+  const rumor = MKT.analyzeNews([
+    { title: 'War attack on Iran blockade begins', source: 'Unknown Blog',
+      ts: new Date().toISOString() }
+  ]);
+  ok(rumor.signals.dollar.strength < data.news.signals.dollar.strength,
+    'single rumor weaker than corroborated news');
+  const noNews = MKT.buildData({ tgju: { ok: false }, nerkh: { ok: false },
+    fiat: { ok: false }, gold: { ok: false }, btc: { ok: false },
+    eth: { ok: false }, kraken: { ok: false }, fng: { ok: false },
+    newsGdelt: { ok: false }, newsFa: { ok: false },
+    newsCrypto: { ok: false }, newsFx: { ok: false } });
+  a = MKT.createBrain().ask(noNews, 'خبر مهم بازار چیه؟');
+  ok(/خبر ساختگی نمی‌سازم/.test(a), 'news failure honest');
+  a = MKT.createBrain().ask(noNews, 'دلار ماه آینده چقدر می‌شه؟');
+  ok(/خبر تازه اثرگذاری/.test(a) && /فقط از داده قیمت/.test(a),
+    'forecast honest without news');
+  const msrc2 = fs.readFileSync(path.join(root, 'assets/market.js'), 'utf8');
+  ok(/api\.gdeltproject\.org/.test(msrc2) && /api\.rss2json\.com/.test(msrc2) &&
+     /cryptocurrency\.cv\/api\/news/.test(msrc2) &&
+     /fxtrusts\.com\/api\/v1\/market-news/.test(msrc2),
+    'news sources wired');
+}
+
 console.log('market tests passed:', passed);

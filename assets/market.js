@@ -227,7 +227,7 @@
       calib: Math.max(0.7, Math.min(1.8, q80 / 1.28)) };
   }
 
-  function forecast(v, horizon) {
+  function forecast(v, horizon, newsSignal) {
     var price = v[v.length - 1];
     var rets = logReturns(v.slice(-365)).map(function (r) {
       return Math.max(-0.06, Math.min(0.06, r)); });
@@ -244,9 +244,15 @@
     var sd = Math.min(0.65, vol * Math.sqrt(horizon) * calib);
     /* تعدیل روند/RSI اثر کل محدود دارد، نه روزانه تا یک سال */
     var adjScale = Math.min(1, horizon / 90);
+    /* خبر فقط سناریو را محدود جابه‌جا می‌کند؛ یک شایعه پیش‌بینی را خراب نمی‌کند */
+    var newsCap = horizon <= 7 ? 0.015 : horizon <= 30 ? 0.025
+      : horizon <= 90 ? 0.03 : horizon <= 180 ? 0.025 : 0.018;
+    var newsAdj = newsSignal && isFinite(newsSignal.score)
+      ? Math.max(-newsCap, Math.min(newsCap,
+          newsSignal.score * (newsSignal.strength || 0) * newsCap)) : 0;
     var totalDrift = Math.max(-0.55, Math.min(0.55,
       Math.max(-0.0015, Math.min(0.0015, driftRaw)) * 0.35 * horizon +
-      trendBoost * 0.12 * adjScale + rsiAdj * 0.1 * adjScale));
+      trendBoost * 0.12 * adjScale + rsiAdj * 0.1 * adjScale + newsAdj));
     var mu = Math.log(price) + totalDrift;
     var z = function (q) { return Math.exp(mu + q * sd); };
     var pUp = 0.5 * (1 + erf((mu - Math.log(price)) / (sd * Math.SQRT2 || 1)));
@@ -256,14 +262,18 @@
     var conf = Math.round(Math.max(35, Math.min(confCap,
       62 + Math.min(14, v.length / 60) - Math.min(18, sd * 45) +
       (bt && bt.samples >= 8 && bt.coverage > 0.65 && bt.coverage < 0.95 ? 8 : 0) -
-      (bt && bt.samples < 8 ? 10 : 0))));
+      (bt && bt.samples < 8 ? 10 : 0) +
+      (newsSignal && newsSignal.count >= 3 && newsSignal.conflict < 0.25
+        ? Math.round(4 * (newsSignal.strength || 0))
+        : newsSignal && newsSignal.conflict >= 0.4 ? -4 : 0))));
     return {
       horizon: horizon, price: price, median: z(0),
       lo80: z(-1.28), hi80: z(1.28), lo50: z(-0.67), hi50: z(0.67),
       pUp: Math.round(Math.max(8, Math.min(92, pUp * 100))),
       volDaily: vol * 100, trend: trend, rsi: r, macd: macdHist(v),
       support: Math.min.apply(null, recent), resistance: Math.max.apply(null, recent),
-      confidence: conf, backtest: bt,
+      confidence: conf, backtest: bt, newsAdj: newsAdj,
+      newsSignal: newsSignal || null,
       change7: pctChange(v, 7), change30: pctChange(v, 30),
       change90: pctChange(v, 90), change365: pctChange(v, 365)
     };
@@ -273,6 +283,223 @@
     var t = 1 / (1 + 0.3275911 * x);
     var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
     return s * y;
+  }
+
+  /* ---------- اخبار زنده: سنتیمنت محدود و شفاف روی پیش‌بینی ----------
+   * منبع‌ها رایگان و بدون کلیدند و فقط با باز شدن چت بازار گرفته می‌شوند.
+   * خبر ساختگی ساخته نمی‌شود؛ منبع و زمان هر خبر نگه داشته می‌شود. */
+  var NEWS_ASSET_PATTERNS = {
+    dollar: /iran|sanction|rial|central bank|oil export|nuclear|blockade|war|attack|ceasefire|negotiat|agreement|inflation|تحریم|بانک مرکزی|ریال|نفت|هسته|جنگ|حمله|محاصره|مذاکره|توافق|تورم|دلار|ارز/,
+    tether: /iran|sanction|rial|stablecoin|tether|usdt|تحریم|تتر|دلار/,
+    euro: /iran|sanction|euro|european central bank|ecb|تحریم|یورو/,
+    geram18: /gold|bullion|safe haven|war|attack|iran|sanction|طلا|انس|تحریم|جنگ/,
+    sekee: /gold|bullion|safe haven|war|attack|iran|sanction|طلا|سکه|انس|تحریم|جنگ/,
+    mesghal: /gold|bullion|safe haven|war|attack|iran|sanction|طلا|مثقال|تحریم|جنگ/,
+    ons: /gold|bullion|safe haven|war|attack|طلا|انس/,
+    btc: /bitcoin|btc|crypto|etf|sec |regulation|stablecoin|exchange|hack|federal reserve|liquidity|بیت|کریپتو/,
+    eth: /ethereum|eth|crypto|etf|sec |regulation|stablecoin|exchange|hack|federal reserve|liquidity|اتریوم|کریپتو/
+  };
+  function newsDirection(id, text) {
+    var t = ' ' + norm(text) + ' ';
+    var up = 0, down = 0;
+    function hit(re, w) { if (re.test(t)) return w; return 0; }
+    if (id === 'dollar' || id === 'tether' || id === 'euro' ||
+        id === 'geram18' || id === 'sekee' || id === 'mesghal') {
+      up += hit(/new sanctions|tighter sanctions|sanctions on iran|تحریم جدید|تشدید تحریم|اعمال تحریم/, 1);
+      up += hit(/\bwar\b|attack|strike|blockade|escalation|جنگ|حمله|محاصره|تشدید تنش/, 0.9);
+      up += hit(/oil exports? (fall|drop|decline)|کاهش صادرات نفت|افت صادرات نفت/, 0.8);
+      up += hit(/rial (falls|drops|weakens)|سقوط ریال|افت ریال|افزایش تورم|inflation rises/, 0.7);
+      down += hit(/sanctions (lifted|relief|eased)|رفع تحریم|کاهش تحریم|لغو تحریم/, 1);
+      down += hit(/ceasefire|peace agreement|nuclear agreement|deal reached|آتش بس|توافق هسته|توافق صلح|رسیدن به توافق/, 0.95);
+      down += hit(/negotiations? (progress|advance|resume)|پیشرفت مذاکره|ازسرگیری مذاکره|ادامه مذاکره/, 0.55);
+      down += hit(/oil exports? (rise|increase|grow)|افزایش صادرات نفت|رشد صادرات نفت/, 0.7);
+    }
+    if (id === 'geram18' || id === 'sekee' || id === 'mesghal' || id === 'ons') {
+      up += hit(/gold (rises|surges|rallies|jumps|climbs|hits record)|safe haven|رشد طلا|جهش طلا|صعود طلا|رکورد طلا/, 0.9);
+      if (/gold|bullion|طلا|انس/.test(t)) up += hit(/rate cut|cut rates|کاهش نرخ بهره/, 0.65);
+      down += hit(/gold (falls|drops|slides|declines)|افت طلا|سقوط طلا|کاهش قیمت طلا/, 0.9);
+      if (/gold|bullion|طلا|انس/.test(t)) down += hit(/rate hike|raise rates|higher for longer|افزایش نرخ بهره/, 0.6);
+      down += hit(/dollar (rises|surges|strengthens)|treasury yields? rise|تقویت دلار|رشد بازده اوراق/, 0.45);
+    }
+    if (id === 'btc' || id === 'eth') {
+      up += hit(/etf (approval|approved|inflows)|record inflows|adoption|تصویب etf|ورود سرمایه/, 0.9);
+      up += hit(/(bitcoin|ethereum|btc|eth|crypto).*(rises|surges|rallies|jumps|climbs|breakout|buyers|bullish)|جهش بیت|صعود بیت|رشد کریپتو/, 0.8);
+      up += hit(/rate cut|cut rates|کاهش نرخ بهره/, 0.45);
+      down += hit(/hack|exploit|stolen|هک|سرقت/, 0.9);
+      down += hit(/ban|crackdown|lawsuit|charges|seizure|freezes approvals|ممنوعیت|برخورد قانونی|شکایت/, 0.8);
+      down += hit(/etf outflows|record outflows|خروج سرمایه/, 0.8);
+      down += hit(/(bitcoin|ethereum|btc|eth|crypto) (falls|drops|crashes|slides|plunges)|سقوط بیت|ریزش بیت|افت کریپتو/, 0.85);
+    }
+    if (!up && !down) {
+      /* حرکت عمومی قیمت فقط وقتی خود دارایی در خبر آمده است */
+      var named = id === 'btc' ? /bitcoin|btc|بیت/.test(t)
+        : id === 'eth' ? /ethereum|eth|اتریوم/.test(t)
+        : id === 'ons' || id === 'geram18' || id === 'sekee' || id === 'mesghal'
+          ? /gold|طلا|سکه/.test(t)
+          : /dollar|rial|دلار|ریال/.test(t);
+      if (named) {
+        up += hit(/rises|surges|rallies|jumps|climbs|افزایش|رشد|جهش|صعود/, 0.55);
+        down += hit(/falls|drops|slides|declines|crashes|کاهش|افت|سقوط|ریزش/, 0.55);
+      }
+    }
+    var net = up - down;
+    return Math.max(-1, Math.min(1, net));
+  }
+  function sourceCredibility(source, given) {
+    if (given > 0) return Math.max(0.35, Math.min(1, given));
+    var s = String(source || '').toLowerCase();
+    if (/reuters|bloomberg|associated press|bbc|financial times|wall street|cnbc|coindesk|cointelegraph/.test(s)) return 0.92;
+    if (/irna|mehr|tasnim|khabaronline|eghtesad|ایران|مهر|ایرنا|تسنیم|اقتصاد/.test(s)) return 0.82;
+    if (/google news|gdelt/.test(s)) return 0.62;
+    return 0.68;
+  }
+  function parseNewsDate(v) {
+    if (!v) return null;
+    var s = String(v);
+    var m = s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    var d = Date.parse(s.replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z'));
+    return isFinite(d) ? d : null;
+  }
+  function cleanNewsTitle(title) {
+    return String(title || '').replace(/<[^>]+>/g, ' ')
+      .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ').trim();
+  }
+  function analyzeNews(items, now) {
+    now = now || Date.now();
+    var seen = {}, clean = [];
+    (items || []).forEach(function (it) {
+      var title = cleanNewsTitle(it && it.title);
+      if (title.length < 12) return;
+      var ts = parseNewsDate(it.ts || it.pubDate || it.publishedAt || it.published_at || it.seendate);
+      var ageH = ts ? (now - ts) / 3600000 : 24;
+      if (ageH < -2 || ageH > 96) return; /* خبر کهنه یا تاریخ خراب اثر نمی‌گذارد */
+      var key = norm(title).replace(/[^a-z0-9\u0600-\u06ff ]/g, '').slice(0, 90);
+      if (seen[key]) return;
+      seen[key] = true;
+      var source = cleanNewsTitle(it.source || it.publisher || it.domain || 'خبر');
+      var url = /^https?:\/\//i.test(String(it.url || it.link || ''))
+        ? String(it.url || it.link) : '';
+      clean.push({ title: title, desc: cleanNewsTitle(it.desc || it.description || it.summary || ''),
+        source: source, url: url, ts: ts, ageH: Math.max(0, ageH),
+        credibility: sourceCredibility(source, Number(it.credibility)) });
+    });
+    clean.sort(function (a, b) { return a.ageH - b.ageH; });
+    clean = clean.slice(0, 80);
+    var signals = {};
+    Object.keys(ASSETS).forEach(function (id) {
+      var pos = 0, neg = 0, weighted = 0, totalW = 0, top = [];
+      clean.forEach(function (it) {
+        var text = it.title + ' ' + it.desc;
+        if (!NEWS_ASSET_PATTERNS[id].test(norm(text))) return;
+        var dir = newsDirection(id, text);
+        if (!dir) return;
+        var w = it.credibility * Math.exp(-it.ageH / 36) * (0.55 + Math.abs(dir) * 0.45);
+        weighted += dir * w; totalW += w;
+        if (dir > 0) pos += w; else neg += w;
+        top.push({ title: it.title, source: it.source, url: it.url, ts: it.ts,
+          ageH: it.ageH, dir: dir, weight: w });
+      });
+      top.sort(function (a, b) { return b.weight - a.weight; });
+      var count = top.length;
+      var score = totalW ? weighted / totalW : 0;
+      var corroboration = Math.min(1, 0.35 + count / 3);
+      var strength = Math.min(1, totalW / 2.2) * corroboration;
+      signals[id] = { score: score, strength: strength, count: count,
+        conflict: totalW ? Math.min(pos, neg) / totalW : 0,
+        top: top.slice(0, 3) };
+    });
+    return { items: clean, signals: signals, fetchedAt: new Date(now) };
+  }
+  function extractNews(raw) {
+    var items = [], errors = [];
+    if (raw.newsGdelt && raw.newsGdelt.ok && raw.newsGdelt.v.articles) {
+      raw.newsGdelt.v.articles.forEach(function (a) {
+        items.push({ title: a.title, url: a.url, source: a.domain,
+          ts: a.seendate, desc: '' });
+      });
+    } else if (raw.newsGdelt) errors.push('GDELT');
+    if (raw.newsFa && raw.newsFa.ok && raw.newsFa.v.items) {
+      raw.newsFa.v.items.forEach(function (a) {
+        var title = cleanNewsTitle(a.title);
+        var source = a.author || '';
+        var split = title.lastIndexOf(' - ');
+        if (!source && split > 0) source = title.slice(split + 3);
+        items.push({ title: title, url: a.link, source: source || 'Google News',
+          ts: a.pubDate, desc: a.description || '' });
+      });
+    } else if (raw.newsFa) errors.push('اخبار فارسی');
+    if (raw.newsCrypto && raw.newsCrypto.ok && raw.newsCrypto.v.articles) {
+      raw.newsCrypto.v.articles.forEach(function (a) {
+        items.push({ title: a.title, url: a.link, source: a.source,
+          ts: a.pubDate, desc: a.description, credibility: a.credibility });
+      });
+    } else if (raw.newsCrypto) errors.push('اخبار کریپتو');
+    if (raw.newsFx && raw.newsFx.ok && raw.newsFx.v.articles) {
+      raw.newsFx.v.articles.forEach(function (a) {
+        items.push({ title: a.title, url: a.url, source: a.publisher,
+          ts: a.publishedAt, desc: a.summary,
+          credibility: a.sentiment ? 0.72 : 0.68 });
+      });
+    } else if (raw.newsFx) errors.push('اخبار مالی جهانی');
+    var analyzed = analyzeNews(items);
+    analyzed.errors = errors;
+    return analyzed;
+  }
+  function forecastFor(data, id, horizon) {
+    var signal = data && data.news && data.news.signals
+      ? data.news.signals[id] : null;
+    return forecast(data.series[id], horizon, signal);
+  }
+  function newsAgeFa(ageH) {
+    if (ageH < 1) return fa(Math.max(1, Math.round(ageH * 60))) + ' دقیقه پیش';
+    if (ageH < 24) return fa(Math.round(ageH)) + ' ساعت پیش';
+    return fa(Math.round(ageH / 24)) + ' روز پیش';
+  }
+  function newsLine(data, id, always) {
+    var signal = data && data.news && data.news.signals
+      ? data.news.signals[id] : null;
+    if (!signal || !signal.count || signal.strength < 0.06) {
+      return always
+        ? '<br><small>📰 خبر تازه اثرگذاری برای ' + ASSETS[id].fa +
+          ' پیدا نشد؛ پیش‌بینی فقط از داده قیمت است.</small>' : '';
+    }
+    var top = signal.top[0];
+    var title = top.title.length > 115 ? top.title.slice(0, 112) + '…' : top.title;
+    var linked = top.url
+      ? '<a href="' + esc(top.url) + '" target="_blank" rel="noopener">' + esc(title) + '</a>'
+      : esc(title);
+    var effect = signal.score > 0.12 ? 'اثرش روی ' + ASSETS[id].fa + ' مثبته'
+      : signal.score < -0.12 ? 'اثرش روی ' + ASSETS[id].fa + ' منفیه'
+      : 'اثر خبرها خنثی یا ضدونقیضه';
+    return '<br><small>📰 خبر اثرگذار: ' + linked + ' (' + esc(top.source) +
+      '، ' + newsAgeFa(top.ageH) + ')؛ ' + effect +
+      ' و سناریو رو کمی جابه‌جا کرده.</small>';
+  }
+  function answerNews(data, id) {
+    var signal = data && data.news && data.news.signals
+      ? data.news.signals[id] : null;
+    if (!signal || !signal.count) {
+      var any = data && data.news && data.news.items && data.news.items.length;
+      return any
+        ? '📰 خبر تازه هست، ولی خبر اثرگذاری برای ' + ASSETS[id].fa +
+          ' پیدا نکردم؛ عدد و جهت ساختگی هم نمی‌سازم.'
+        : '📰 منبع‌های خبر الان جواب ندادن؛ خبر ساختگی نمی‌سازم. کمی بعد دوباره بپرس.';
+    }
+    var lines = signal.top.map(function (it) {
+      var title = it.title.length > 120 ? it.title.slice(0, 117) + '…' : it.title;
+      var linked = it.url
+        ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(title) + '</a>'
+        : esc(title);
+      return '• ' + linked + ' <small>(' + esc(it.source) + '، ' +
+        newsAgeFa(it.ageH) + ')</small>';
+    }).join('<br>');
+    var effect = signal.score > 0.12 ? 'جمع خبرها برای ' + ASSETS[id].fa + ' مثبته'
+      : signal.score < -0.12 ? 'جمع خبرها برای ' + ASSETS[id].fa + ' منفیه'
+      : 'جمع خبرها خنثی یا ضدونقیضه';
+    return '📰 مهم‌ترین خبرهای اثرگذار روی ' + ASSETS[id].fa + ':<br>' + lines +
+      '<br><b>' + effect + '</b>؛ اثرش با وزن محدود وارد پیش‌بینی می‌شه تا یک شایعه نتیجه رو خراب نکنه.';
   }
 
   /* ---------- داده زنده (چند منبع + چک متقابل) ---------- */
@@ -299,10 +526,31 @@
       kraken: settled(fetchJSON('https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD')),
       fng: settled(fetchJSON('https://api.alternative.me/fng/?limit=2'))
     };
-    var keys = Object.keys(jobs);
+    /* خبر فقط وقتی چت بازار باز شود و قیمت را معطل نمی‌کند */
+    var newsJobs = {
+      newsGdelt: settled(fetchJSON('https://api.gdeltproject.org/api/v2/doc/doc?query=' +
+        encodeURIComponent('(Iran OR gold OR bitcoin) (sanctions OR oil OR inflation OR ETF OR "Federal Reserve")') +
+        '&mode=artlist&maxrecords=40&format=json&sort=datedesc&timespan=3d', 6000)),
+      newsFa: settled(fetchJSON('https://api.rss2json.com/v1/api.json?rss_url=' +
+        encodeURIComponent('https://news.google.com/rss/search?q=' +
+          encodeURIComponent('تحریم ایران نفت بانک مرکزی') +
+          '&hl=fa&gl=IR&ceid=IR:fa'), 6000)),
+      newsCrypto: settled(fetchJSON('https://cryptocurrency.cv/api/news?limit=10', 6000)),
+      newsFx: settled(fetchJSON('https://fxtrusts.com/api/v1/market-news?limit=30', 6000))
+    };
+    var keys = Object.keys(jobs), newsKeys = Object.keys(newsJobs);
+    var newsPromise = Promise.all(newsKeys.map(function (k) { return newsJobs[k]; }))
+      .then(function (res) {
+        var rawNews = {}; newsKeys.forEach(function (k, i) { rawNews[k] = res[i]; });
+        return rawNews;
+      });
     return Promise.all(keys.map(function (k) { return jobs[k]; })).then(function (res) {
       var raw = {}; keys.forEach(function (k, i) { raw[k] = res[i]; });
       cache = buildData(raw); cacheAt = Date.now();
+      cache.newsPromise = newsPromise.then(function (rawNews) {
+        cache.news = extractNews(rawNews);
+        return cache;
+      });
       return cache;
     });
   }
@@ -426,8 +674,10 @@
         : dc * oc > 0 ? 'دلار و انس هم‌جهتن؛ اثرشون روی طلای تومانی جمع می‌شه'
         : 'دلار و انس خلاف جهتن و اثر هم رو خنثی می‌کنن';
     }
+    var news = extractNews(raw);
     return { live: live, series: series, derived: derived, fng: fng,
-      errors: errors, fetchedAt: new Date() };
+      news: news, errors: errors.concat(news.errors || []),
+      fetchedAt: new Date() };
   }
 
   /* ---------- قالب‌بندی ---------- */
@@ -503,7 +753,7 @@
     var v = data.series[id];
     if (!v || v.length < 60)
       return 'برای پیش‌بینی ' + ASSETS[id].fa + ' تاریخچه کافی ندارم؛ عدد الکی نمی‌سازم.';
-    var f = forecast(v, horizon);
+    var f = forecastFor(data, id, horizon);
     var name = ASSETS[id].fa, unit = ASSETS[id].unit;
     var s = '🔮 پیش‌بینی ' + name + ' · ' + horizonFa(horizon) + '<br>' +
       (data.live[id] ? 'الان ' : 'آخرین قیمت تاریخی ') + priceFa(id, f.price) +
@@ -526,13 +776,14 @@
         s += '<br><small>همبستگی طلا با دلار ' + fa(cd, 2) + ' و با انس ' + fa(co, 2) +
           '؛ یعنی ' + (cd > co ? 'دلار محرک اصلی‌تره.' : 'انس محرک اصلی‌تره.') + '</small>';
     }
+    s += newsLine(data, id, true);
     return s + DISCLAIMER;
   }
 
   function answerCompare(data, a, b, horizon) {
     var va = data.series[a], vb = data.series[b];
     if (!va || !vb) return 'داده مقایسه کامل نیست.';
-    var fa7 = forecast(va, horizon), fb7 = forecast(vb, horizon);
+    var fa7 = forecastFor(data, a, horizon), fb7 = forecastFor(data, b, horizon);
     var rows = [[a, fa7], [b, fb7]].map(function (pair) {
       var id = pair[0], f = pair[1];
       return '• ' + ASSETS[id].fa + ': ' + priceFa(id, f.price) + ' · ' + f.trend +
@@ -552,7 +803,7 @@
           : corr > 0.3 ? 'نیمه‌هم‌جهتن.'
           : 'کم‌همبستن و کنار هم سبد رو متعادل‌تر می‌کنن.') : '') +
       '<br><b>جمع‌بندی:</b> بازده ' + ASSETS[better].fa + ' بیشتره، ' +
-      ASSETS[safer].fa + ' کم‌نوسان‌تره.' + DISCLAIMER;
+      ASSETS[safer].fa + ' کم‌نوسان‌تره.' + newsLine(data, better, false) + DISCLAIMER;
   }
 
   function answerAdvice(data, ctx) {
@@ -589,7 +840,7 @@
     }).join('<br>');
     var fc = ['geram18', 'dollar', 'btc'].filter(function (id) { return data.series[id]; })
       .map(function (id) {
-        var f = forecast(data.series[id], horizon);
+        var f = forecastFor(data, id, horizon);
         return ASSETS[id].fa + ' ' + faPct((f.median / f.price - 1) * 100) +
           ' (احتمال صعود ' + fa(f.pUp) + '٪)';
       }).join(' · ');
@@ -601,14 +852,14 @@
       (bubble != null && bubble > 10 ? '<br>🫧 حباب سکه ' + fa(bubble, 1) +
         '٪ بالاست؛ برای همین سکه رو حذف کردم و گرم ۱۸ رو بیشتر کردم.' : '') +
       '<br><small>برآورد ' + horizonFa(horizon) + ': ' + fc + '</small>' +
-      '<br>پله‌ای بخر (۳ تا ۴ مرحله)، نه یکجا.' +
+      '<br>پله‌ای بخر (۳ تا ۴ مرحله)، نه یکجا.' + newsLine(data, 'dollar', false) +
       DISCLAIMER;
   }
 
   function answerBuySell(data, id, horizon) {
     var a = assetAnalysis(data, id);
     if (!a || !data.live[id]) return 'داده کافی برای قضاوت ندارم.';
-    var f = forecast(data.series[id], Math.min(horizon || 30, 90));
+    var f = forecastFor(data, id, Math.min(horizon || 30, 90));
     var bubbleWarn = id === 'sekee' && data.derived.coinBubblePct > 10;
     var verdict, why = [];
     if (bubbleWarn) { verdict = 'الان خرید سکه رو پیشنهاد نمی‌کنم'; why.push('حبابش ' + fa(data.derived.coinBubblePct, 1) + '٪ بالاست'); }
@@ -620,7 +871,8 @@
       '<b>' + verdict + '.</b> ' + why.join('؛ ') + '.<br>' +
       'حمایت ' + fa(f.support) + ' · مقاومت ' + fa(f.resistance) + ' · بازه ' + horizonFa(f.horizon) +
       ': ' + fa(f.lo80) + ' تا ' + fa(f.hi80) + ' ' + ASSETS[id].unit +
-      '<br>اگه می‌خری، یکجا نخر؛ ۳ پله و حد ضرر زیر حمایت.' + DISCLAIMER;
+      '<br>اگه می‌خری، یکجا نخر؛ ۳ پله و حد ضرر زیر حمایت.' +
+      newsLine(data, id, false) + DISCLAIMER;
   }
 
   function answerWhy(data, id) {
@@ -644,7 +896,7 @@
         (data.derived.tetherPremiumPct > 1 ? 'یعنی تقاضای پناهگاه تتری بالاست.'
           : data.derived.tetherPremiumPct < -1 ? 'یعنی خروج از ریل کریپتو دیده می‌شه.'
           : 'یعنی تتر و دلار تقریباً یه قیمت دارن.');
-    return s + '<br><small>یه خبر سیاسی می‌تونه همه‌چی رو یه‌شبه عوض کنه.</small>';
+    return s + newsLine(data, id, true);
   }
 
   function answerHistory(data, id) {
@@ -670,9 +922,10 @@
     var mood = marketMood(data);
     var s = (mood ? '<b>' + mood + '</b><br>' : '') + answerPrice(data, ids);
     if (data.fng) s += '<br>😨 ترس و طمع: <b>' + fa(data.fng.value) + '</b> (' + esc(data.fng.label) + ')';
-    var f = data.series.dollar ? forecast(data.series.dollar, 30) : null;
+    var f = data.series.dollar ? forecastFor(data, 'dollar', 30) : null;
     if (f) s += '<br>🔮 دلار ماه آینده: میانی <b>' + fa(f.median) + '</b> · بازه ' +
       fa(f.lo80) + ' تا ' + fa(f.hi80) + ' · صعود ' + fa(f.pUp) + '٪';
+    s += newsLine(data, 'dollar', false);
     return s + DISCLAIMER;
   }
   /* کارت خلاصه فشرده برای باز شدن چت */
@@ -688,6 +941,7 @@
       }).join('<br>');
     if (data.derived.coinBubblePct != null && data.derived.coinBubblePct > 10)
       s += '<br>⚠️ حباب سکه ' + fa(data.derived.coinBubblePct, 1) + '٪ بالاست';
+    s += newsLine(data, 'dollar', false);
     s += plainExplain(data, 'price', 'dollar', {});
     return s;
   }
@@ -705,7 +959,7 @@
         ? 'بازار رو به پایینه؛ برای خرید عجله نکن، شاید ارزون‌تر هم بشه.'
         : 'بازار فعلاً آرومه و جهت مشخصی نداره؛ عجله‌ای برای خرید یکجا نیست.';
     } else if (intent === 'forecast' && data.series[main]) {
-      var f = forecast(data.series[main], ctx.horizon || 30);
+      var f = forecastFor(data, main, ctx.horizon || 30);
       t = 'محتمل‌ترین حالت ' + name + ' حدود ' + fa(f.median) + ' ' + ASSETS[main].unit +
         'ه، ولی می‌تونه بین ' + fa(f.lo80) + ' تا ' + fa(f.hi80) +
         ' بچرخه. قطعی نیست، فقط برآورده.';
@@ -731,6 +985,8 @@
         ' شده؛ گذشته رو ببین ولی فقط با گذشته تصمیم نگیر.';
     } else if (intent === 'risk' && a) {
       t = 'نوسان یعنی قیمت چقدر بالا و پایین می‌پره؛ هرچی بیشتر، سود و ضرر هر دو تندترن.';
+    } else if (intent === 'news') {
+      t = 'خبرها رو فقط با وزن کم وارد پیش‌بینی می‌کنم؛ یک خبر یا شایعه به‌تنهایی جهت بازار رو تعیین نمی‌کنه.';
     } else if (intent === 'convert') {
       t = 'با قیمت همین الان حساب کردم؛ موقع خرید، قیمت لحظه‌ای رو دوباره چک کن.';
     }
@@ -747,6 +1003,7 @@
       if (/مرسی|ممنون|دمت گرم|عالی بود|آفرین/.test(s)) return 'thanks';
       if (/^نه\b|اشتباه|منظورم/.test(s)) return 'correction';
       if (/^(آره|بله|دقیقا|درسته|همین)/.test(s)) return 'confirm';
+      if (/خبر|اخبار|اتفاق مهم|رویداد مهم/.test(s)) return 'news';
       if (/حباب|ارزش ذاتی|پرمیوم|اسپرد/.test(s)) return 'bubble';
       if (/چرا|علت|دلیل|محرک/.test(s)) return 'why';
       if (/ماه قبل|هفته قبل|سال قبل|پارسال|تاریخچه|نسبت به قبل|سقف و کف/.test(s)) return 'history';
@@ -825,7 +1082,7 @@
         case 'compare': {
           if (ctx.assets.length >= 3) {
             var ranked = ctx.assets.filter(function (id) { return data.series[id]; })
-              .map(function (id) { var f = forecast(data.series[id], ctx.horizon || 90);
+              .map(function (id) { var f = forecastFor(data, id, ctx.horizon || 90);
                 return { id: id, f: f, exp: f.median / f.price - 1 }; })
               .sort(function (x, y) { return y.exp - x.exp; });
             out = '⚖️ رتبه‌بندی آماری (افق ' + horizonFa(ctx.horizon || 90) + '):<br>' +
@@ -872,6 +1129,7 @@
           out = parts.length ? parts.join('<br>') : 'داده حباب الان کامل نیست.';
           break;
         }
+        case 'news': out = answerNews(data, main); break;
         case 'why': out = answerWhy(data, main); break;
         case 'history': out = answerHistory(data, main); break;
         case 'risk': {
@@ -901,7 +1159,7 @@
       }
       /* زیر هر جواب واقعی، توضیح عامیانه؛ نه برای سلام و سؤالِ پرسیدن مبلغ */
       if (['price', 'forecast', 'compare', 'advice', 'portfolio', 'buysell',
-           'bubble', 'why', 'history', 'risk', 'convert'].indexOf(intent) >= 0 &&
+           'bubble', 'why', 'history', 'risk', 'convert', 'news'].indexOf(intent) >= 0 &&
           !/چقدر پول|داده.*ندارم|کافی ندارم|در دسترس نیست|کامل نیست/.test(out))
         out += plainExplain(data, intent, main, ctx);
       if (intent !== 'greeting' && intent !== 'thanks' && intent !== 'unknown')
@@ -915,8 +1173,9 @@
   }
 
   /* ---------- رابط چت ---------- */
-  var CHIPS = ['بازار الان چطوره؟', 'دلار ماه آینده چقدر می‌شه؟', 'طلا بهتره یا سکه؟',
-    '۲۰۰ میلیون دارم چیکار کنم؟', 'بیت‌کوین یک سال آینده؟', 'حباب سکه چقدره؟'];
+  var CHIPS = ['بازار الان چطوره؟', 'خبر مهم بازار چیه؟', 'دلار ماه آینده چقدر می‌شه؟',
+    'طلا بهتره یا سکه؟', '۲۰۰ میلیون دارم چیکار کنم؟', 'بیت‌کوین یک سال آینده؟',
+    'حباب سکه چقدره؟'];
   function initUI() {
     var fab = document.getElementById('marketFab');
     var ov = document.getElementById('marketOverlay');
@@ -962,6 +1221,13 @@
       input.value = '';
       var t = typing();
       ensureData().then(function (data) {
+        var needsNews = /خبر|اخبار|پیش|آینده|چرا|بازار|بخرم|بفروشم|سرمایه|مشاور|مقایسه|بهتره/.test(q);
+        var wait = needsNews && data.newsPromise
+          ? Promise.race([data.newsPromise,
+              new Promise(function (resolve) { setTimeout(resolve, 4500); })])
+          : Promise.resolve();
+        return wait.then(function () { return data; });
+      }).then(function (data) {
         t.remove();
         addMsg(brain.ask(data, q), false);
       }).catch(function () {
@@ -987,6 +1253,10 @@
         ensureData().then(function (data) {
           var card = summaryCard(data);
           if (card) addMsg(card, false);
+          if (data.newsPromise) data.newsPromise.then(function () {
+            var line = newsLine(data, 'dollar', false);
+            if (line) addMsg(line.replace(/^<br>/, ''), false);
+          }).catch(function () {});
         }).catch(function () {});
       }
       /* فوکوس خودکار نیست: کیبورد گوشی با باز شدن چت بالا نمی‌آید */
@@ -1010,7 +1280,9 @@
 
   var api = { norm: norm, findAssets: findAssets, findHorizon: findHorizon,
     findAmount: findAmount, findRisk: findRisk, semPredict: semPredict,
-    forecast: forecast, backtest: backtest, correlation: correlation,
+    forecast: forecast, forecastFor: forecastFor, analyzeNews: analyzeNews,
+    extractNews: extractNews, answerNews: answerNews, newsLine: newsLine,
+    backtest: backtest, correlation: correlation,
     createBrain: createBrain, buildData: buildData, loadData: loadData, initUI: initUI,
     summaryCard: summaryCard, marketMood: marketMood };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
