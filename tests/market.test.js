@@ -149,9 +149,9 @@ const html = fs.readFileSync(path.join(root, 'weather.html'), 'utf8');
 ok(/\.market-fab\{bottom:calc\(92px/.test(css), 'yellow fab above blue');
 ok(/#ffd94d|#f5b301/.test(css), 'yellow fab color');
 ok(html.indexOf('marketFab') > html.indexOf('robotFab'), 'market fab in page');
-ok(/market-history\.js\?v=32/.test(html) && /market\.js\?v=32/.test(html), 'lazy load market');
+ok(/market-history\.js\?v=33/.test(html) && /market\.js\?v=33/.test(html), 'lazy load market');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-ok(sw.includes('weather-shell-v32'), 'sw v27');
+ok(sw.includes('weather-shell-v33'), 'sw v27');
 ok(!sw.includes('market.js'), 'market not precached (light)');
 
 

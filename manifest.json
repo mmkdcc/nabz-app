@@ -1,7 +1,7 @@
 {
- "name": "نبض — آب‌وهوا و بازار",
+ "name": "نبض | آب‌وهوا و بازار",
  "short_name": "نبض",
- "description": "نبض آب‌وهوا و بازار: پیش‌بینی دقیق با ترکیب وزن‌دار ۱۰ مدل جهانی، ایجنت‌های محلی و اعلان‌های شخصی",
+ "description": "نبض آب‌وهوا و بازار: پیش‌بینی دقیق ساعتی با ترکیب مدل‌های جهانی، ایجنت‌های محلی آب‌وهوا و بازار، ساعت و تاریخ شمسی و اعلان‌های شخصی",
  "start_url": "index.html",
  "scope": ".",
  "id": "./index.html",
@@ -13,13 +13,20 @@
  "orientation": "portrait",
  "lang": "fa",
  "dir": "rtl",
- "background_color": "#eef3f8",
- "theme_color": "#2f7fd0",
+ "background_color": "#0b1e3a",
+ "theme_color": "#0e3a6e",
  "categories": [
   "weather",
+  "finance",
   "utilities"
  ],
  "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any maskable"
+  },
   {
    "src": "icon-192.png",
    "sizes": "192x192",
@@ -40,8 +47,9 @@
    "url": "weather.html",
    "icons": [
     {
-     "src": "icon-192.png",
-     "sizes": "192x192"
+     "src": "icon.svg",
+     "sizes": "any",
+     "type": "image/svg+xml"
     }
    ]
   },
@@ -51,8 +59,9 @@
    "url": "index.html",
    "icons": [
     {
-     "src": "icon-192.png",
-     "sizes": "192x192"
+     "src": "icon.svg",
+     "sizes": "any",
+     "type": "image/svg+xml"
     }
    ]
   },
@@ -62,8 +71,9 @@
    "url": "widget.html",
    "icons": [
     {
-     "src": "icon-192.png",
-     "sizes": "192x192"
+     "src": "icon.svg",
+     "sizes": "any",
+     "type": "image/svg+xml"
     }
    ]
   }

@@ -3,18 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ویجت نبض</title>
+<title>ویجت نبض | آب‌وهوا و بازار</title>
+<meta name="description" content="ویجت نبض: آب‌وهوای زنده شهر شما با ساعت و تاریخ شمسی">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://api.open-meteo.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=32">
+<link rel="stylesheet" href="assets/style.css?v=33">
 <style>
   body{background:transparent;min-height:auto}
   .w{margin:0 auto;padding:10px}
   .w-card{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);
     border-radius:20px;padding:18px;box-shadow:var(--shadow);color:var(--text)}
-  .w-top{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;font-weight:800}
+  .w-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:.85rem;font-weight:800}
+  .w-clock{display:block;margin-top:3px;font-size:.7rem;font-weight:600;color:var(--muted)}
+  .w-clock .clk{color:var(--accent);font-weight:800}
   .w-badge{font-size:.62rem;color:var(--good);border:1px solid var(--good);border-radius:999px;padding:2px 8px}
   .w-main{display:flex;align-items:center;gap:14px;margin-top:8px}
   .w-icon{width:54px;height:54px;color:var(--accent);flex-shrink:0}
@@ -39,7 +44,7 @@
 <body>
 <div class="w medium" id="w">
   <a class="w-card" id="card" href="weather.html" target="_blank" rel="noopener" aria-label="پیش‌بینی کامل">
-    <div class="w-top"><span id="city">تهران</span><span class="w-badge" id="badge">…</span></div>
+    <div class="w-top"><span><span id="city">تهران</span><span class="w-clock" id="clock"></span></span><span class="w-badge" id="badge">…</span></div>
     <div class="w-main">
       <div class="w-icon" id="icon"></div>
       <div><div class="w-temp num" id="temp">—°</div><div class="w-cond" id="cond">در حال دریافت…</div></div>
@@ -48,9 +53,9 @@
     <div class="w-days" id="days"></div>
   </a>
 </div>
-<script src="assets/engine.js?v=32"></script>
-<script src="assets/ui.js?v=32"></script>
-<script src="assets/settings.js?v=32"></script>
+<script src="assets/engine.js?v=33"></script>
+<script src="assets/ui.js?v=33"></script>
+<script src="assets/settings.js?v=33"></script>
 <script>
 'use strict';
 /* پارامترها: ?name=تهران&lat=35.69&lon=51.39&size=compact|medium|wide&theme=light|dark|auto&unit=c|f&refresh=15 */
@@ -73,6 +78,7 @@ document.getElementById('city').textContent=CITY.n;
 document.getElementById('card').href='weather.html?name='+encodeURIComponent(CITY.n)+'&lat='+CITY.lat+'&lon='+CITY.lon;
 document.getElementById('icon').innerHTML=UI.icon('cloudSun');
 const DN=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+const DNS=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
 async function load(){
   try{
     let raw=null,stale=false;
@@ -88,7 +94,10 @@ async function load(){
       }
     }
     const d=WX.merge(raw),cur=d.current;
-    document.getElementById('icon').innerHTML=UI.icon(UI.condIcon(cur.weather_code,cur.is_day));
+    const ic=document.getElementById('icon'),ci=UI.condIcon(cur.weather_code,cur.is_day);
+    ic.className='w-icon cond-'+ci;ic.innerHTML=UI.scene(ci)+UI.icon(ci);
+    const cn=d.cityNow||cur.time||'';
+    document.getElementById('clock').innerHTML=cn?('<bdi class="clk" dir="ltr">'+UI.pn(cn.slice(11,16))+'</bdi> • '+UI.shamsiLabel(cn.slice(0,10))):'';
     document.getElementById('temp').textContent=fmtT(cur.temperature_2m)+'°';
     document.getElementById('cond').textContent=UI.condName(cur.weather_code,cur.is_day)+' • احساس '+fmtT(cur.apparent_temperature)+'°';
     document.getElementById('badge').textContent=(stale?'داده ذخیره‌شده • ':'زنده • ')+UI.pn(d.nModels)+' مدل';
@@ -96,11 +105,13 @@ async function load(){
       '<span>بیشینه <b>'+fmtT(d.daily.temperature_2m_max[0])+'°</b></span>'+
       '<span>کمینه <b>'+fmtT(d.daily.temperature_2m_min[0])+'°</b></span>'+
       '<span>رطوبت <b>'+UI.fmt(cur.relative_humidity_2m)+'٪</b></span>'+
-      '<span>باد <b>'+UI.fmt(cur.wind_speed_10m)+' km/h</b></span>';
+      '<span>باد <b>'+UI.fmt(cur.wind_speed_10m)+' km/h</b></span>'+
+      (d.daily.precipitation_probability_max[0]!=null?'<span>'+UI.precipKind(d.daily.weather_code[0],d.daily.temperature_2m_min[0]).label+' <b>'+UI.pn(Math.round(d.daily.precipitation_probability_max[0]))+'٪</b></span>':'')+
+      (d.daily.sunrise&&d.daily.sunrise[0]?'<span>طلوع <b><bdi class="clk" dir="ltr">'+UI.pn(d.daily.sunrise[0].slice(11,16))+'</bdi></b></span><span>غروب <b><bdi class="clk" dir="ltr">'+UI.pn(d.daily.sunset[0].slice(11,16))+'</bdi></b></span>':'');
     const n=size==='wide'?7:4;
     document.getElementById('days').innerHTML=d.daily.time.slice(0,n).map((t,i)=>{
       const pop=d.daily.precipitation_probability_max[i];
-      return '<div class="w-day">'+(i===0?'امروز':DN[new Date(t+'T12:00:00Z').getUTCDay()].slice(0,3))+
+      return '<div class="w-day">'+(i===0?'امروز':DNS[new Date(t+'T12:00:00Z').getUTCDay()])+
         '<div class="wd-icon cond-'+UI.condIcon(d.daily.weather_code[i],1)+'">'+UI.icon(UI.condIcon(d.daily.weather_code[i],1))+'</div>'+
         '<b>'+fmtT(d.daily.temperature_2m_max[i])+'°</b>'+fmtT(d.daily.temperature_2m_min[i])+'°'+
         '<div class="wd-pop" title="احتمال بارش">'+(pop!=null&&pop>=10?UI.icon(UI.precipKind(d.daily.weather_code[i],d.daily.temperature_2m_min[i]).icon)+UI.pn(Math.round(pop))+'٪':'&nbsp;')+'</div></div>';
