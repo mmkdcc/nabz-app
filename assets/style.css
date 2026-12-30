@@ -507,3 +507,61 @@ body.chat-open{overflow:hidden}
 
 /* رندر تنبل بخش‌های پایین صفحه برای اسکرول روان‌تر */
 main section{content-visibility:auto;contain-intrinsic-size:auto 280px}
+
+/* ===== انیمیشن‌های نرم سایت + نمایش زنده آب‌وهوا (سبک، فقط CSS) ===== */
+/* تغییر تم نرم، بدون پرش */
+body,.card,.tile,.topbar,.icon-btn,.chip,.sheet,.chat-panel,.as-msg,.search-box input,.city-row,.live-card,.hour,.day-head{
+  transition:background-color .35s ease,color .35s ease,border-color .35s ease}
+/* ورود پلکانی کارت‌ها و ساعت‌ها */
+.tile,.hour,.chip,.fact{animation:rise .55s cubic-bezier(.22,1,.36,1) both}
+.grid .tile:nth-child(2),.hourly .hour:nth-child(2),.chips .chip:nth-child(2){animation-delay:.05s}
+.grid .tile:nth-child(3),.hourly .hour:nth-child(3),.chips .chip:nth-child(3){animation-delay:.1s}
+.grid .tile:nth-child(4),.hourly .hour:nth-child(4){animation-delay:.15s}
+.grid .tile:nth-child(n+5),.hourly .hour:nth-child(n+5){animation-delay:.2s}
+.tile{transition:transform .25s ease,box-shadow .25s ease,background-color .35s ease,border-color .35s ease}
+.tile:hover{transform:translateY(-3px)}
+.hour{transition:background-color .25s ease,transform .25s ease}
+.hour:hover{transform:translateY(-3px);background:var(--card2)}
+.day-head{transition:background-color .25s ease}
+.q-chip,.pinned-chip,.mini-btn,.seg-btn,.as-clear{transition:transform .15s ease,background-color .25s ease,color .25s ease,border-color .25s ease}
+.q-chip:active,.pinned-chip:active,.mini-btn:active,.seg-btn:active{transform:scale(.95)}
+.seg-btn.on{animation:segPop .3s cubic-bezier(.22,1.4,.36,1)}
+@keyframes segPop{from{transform:scale(.9)}to{transform:scale(1)}}
+/* نوارها با رشد نرم */
+.precip-chart .pc i,.nc-bars i{transform-origin:bottom;animation:barGrow .7s cubic-bezier(.22,1,.36,1) both}
+.range-fill,.meter i{transform-origin:right;animation:barGrowX .8s cubic-bezier(.22,1,.36,1) both}
+@keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes barGrowX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* آیکون وضعیت فعلی شناور و زنده */
+.hero-icon,.live-icon{animation:wxFloat 4.5s ease-in-out infinite}
+@keyframes wxFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.hero-temp{animation:rise .7s cubic-bezier(.22,1,.36,1) both}
+.wx-sun{animation:wxSpin 24s linear infinite}
+@keyframes wxSpin{to{transform:rotate(360deg)}}
+.wx-moon{animation:wxSway 5s ease-in-out infinite;transform-origin:70% 30%}
+@keyframes wxSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.wx-cloud,.wx-cloudSun,.wx-cloudMoon,.wx-fog{animation:wxDrift 5.5s ease-in-out infinite}
+@keyframes wxDrift{0%,100%{transform:translateX(0)}50%{transform:translateX(-2.5px)}}
+.wx-drops{animation:wxRain 1.15s ease-in infinite}
+@keyframes wxRain{0%{transform:translateY(-1.5px);opacity:0}35%{opacity:1}100%{transform:translateY(2.5px);opacity:0}}
+.wx-flakes{animation:wxSnow 2.4s ease-in-out infinite}
+@keyframes wxSnow{0%{transform:translate(0,-1.5px);opacity:0}35%{opacity:1}100%{transform:translate(-1.5px,2.5px);opacity:0}}
+.wx-bolt{animation:wxBolt 2.2s ease-in-out infinite}
+@keyframes wxBolt{0%,55%,100%{opacity:1}62%{opacity:.15}70%{opacity:1}78%{opacity:.3}86%{opacity:1}}
+.wx-foglines{animation:wxFog 3.2s ease-in-out infinite}
+@keyframes wxFog{0%,100%{transform:translateX(0);opacity:.85}50%{transform:translateX(1.8px);opacity:.45}}
+.wx-wind{animation:wxWind 2.6s ease-in-out infinite}
+@keyframes wxWind{0%,100%{transform:translateX(0)}50%{transform:translateX(-2px)}}
+/* آیکون‌های کوچک ساکت‌اند تا صفحه سنگین نشود؛ با هاور زنده می‌شوند */
+.h-icon .wx-ic,.h-icon .wx-drops,.h-icon .wx-flakes,.h-icon .wx-bolt,.h-icon .wx-foglines,
+.d-icon .wx-ic,.d-icon .wx-drops,.d-icon .wx-flakes,.d-icon .wx-bolt,.d-icon .wx-foglines,
+.ah-i .wx-ic,.ah-i .wx-drops,.ah-i .wx-flakes,.ah-i .wx-bolt{animation:none}
+.hour:hover .h-icon .wx-drops{animation:wxRain 1.15s ease-in infinite}
+.hour:hover .h-icon .wx-flakes{animation:wxSnow 2.4s ease-in-out infinite}
+.hour:hover .h-icon .wx-bolt{animation:wxBolt 2.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){
+  .hero-icon,.live-icon,.wx-sun,.wx-moon,.wx-cloud,.wx-cloudSun,.wx-cloudMoon,.wx-fog,
+  .wx-drops,.wx-flakes,.wx-bolt,.wx-foglines,.wx-wind,.tile,.hour,.chip,.fact,
+  .precip-chart .pc i,.nc-bars i,.range-fill,.meter i,.seg-btn.on{animation:none!important}
+  body,.card,.tile,.topbar,.icon-btn,.chip,.sheet,.chat-panel{transition:none}
+}
