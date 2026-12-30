@@ -1,4 +1,4 @@
-/* v20: خلوتی درصدها + زنده بودن همه بخش‌ها و همه حالت‌ها */
+/* v21: خلوتی درصدها + زنده بودن همه بخش‌ها و همه حالت‌ها */
 'use strict';
 const fs=require('fs');let pass=0,fail=0;
 const ok=(c,n)=>{c?pass++:(fail++,console.log('FAIL',n));};
@@ -39,6 +39,6 @@ ok(css.includes('@keyframes barShine')&&css.includes('@keyframes ncWave'),'bars 
 ok(html.includes("pn(String(hr).padStart(2,'0'))+':۰۰</bdi>'"),'clock model kept');
 ok(fs.readFileSync('assets/panel.js','utf8').includes("UI.icon('gear')"),'gear kept');
 /* کش و reduced-motion */
-ok(sw.includes('weather-shell-v20')&&html.includes('style.css?v=20'),'cache v20');
+ok(sw.includes('weather-shell-v21')&&html.includes('style.css?v=21'),'cache v21');
 ok(css.includes('body::before,body.windy::after{display:none}'),'reduced motion hides ambient');
 console.log(`live-site: ${pass} pass, ${fail} fail`);process.exit(fail?1:0);

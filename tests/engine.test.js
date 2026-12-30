@@ -119,5 +119,38 @@ ok(url.includes('models=ecmwf_ifs025') && url.includes('timezone=auto'), 'URL د
   ok(WX.confidence(0,10,0)<=96,'اطمینان سقف صادقانه دارد');
 }
 
+/* آنسامبل ساعتی: احتمال بارش از اعضا، ترکیب دما، سازگاری وضعیت ساعت */
+{
+  const raw = fixture();
+  const hours = raw.hourly.time;
+  const ensH = { time: hours };
+  WX.ENS.forEach(m => {
+    ensH['temperature_2m_' + m.id] = hours.map(() => 20);
+    ensH['temperature_2m_spread_' + m.id] = hours.map(() => 1.2);
+    ensH['precipitation_' + m.id] = hours.map((t, i) => (i > 30 && i < 36) ? 1.0 : 0);
+    ensH['wind_speed_10m_' + m.id] = hours.map(() => 10);
+    ensH['cloud_cover_' + m.id] = hours.map(() => 80);
+  });
+  raw._ens = { hourly: ensH };
+  const memH = { time: hours, temperature_2m: hours.map(() => 20), precipitation: hours.map((t, i) => (i > 30 && i < 36) ? 1 : 0) };
+  for (let k = 1; k <= 50; k++) {
+    const id = 'member' + String(k).padStart(2, '0');
+    memH['temperature_2m_' + id] = hours.map(() => 20 + (k % 5) - 2);
+    memH['precipitation_' + id] = hours.map((t, i) => (i > 30 && i < 36 && k <= 40) ? 1 : 0);
+  }
+  raw._members = WX.memberStats(memH);
+  ok(raw._members && raw._members.n === 51, '۵۱ عضو آنسامبل خوانده شد');
+  ok(Math.abs(raw._members.pop[33] - 80.4) < 1, 'احتمال بارش از سهم اعضا: ' + Math.round(raw._members.pop[33]));
+  const d2 = WX.merge(raw);
+  ok(d2.ensMembers === 51 && d2.hourly._ensApplied, 'آنسامبل در ادغام ساعتی اعمال شد');
+  ok(d2.hourly.temperature_2m[100] > 14, 'دمای ساعتی به میانگین آنسامبل کشیده شد: ' + d2.hourly.temperature_2m[100].toFixed(1));
+  ok(d2.hourly.precipitation_probability[33] > 65, 'احتمال بارش ساعت بارانی با اعضا بالا رفت: ' + Math.round(d2.hourly.precipitation_probability[33]));
+  ok(d2.hourly.precipitation_probability[10] < 20, 'احتمال بارش ساعت خشک پایین ماند');
+  ok(d2.hourly.weather_code[33] >= 61, 'وضعیت ساعت بارانی با احتمال بارش سازگار است');
+  ok(d2.hourly._tempSpread[33] > 0.5, 'عدم‌قطعیت از پهنای آنسامبل آمد');
+  ok(Math.abs(d2.daily.precipitation_sum[1] - d2.hourly.precipitation.slice(24, 48).reduce((a, b) => a + b, 0)) < 0.01,
+    'مجموع بارش روزانه با ساعتی آنسامبلی سازگار است');
+}
+
 console.log('\n' + pass + ' پاس، ' + fail + ' خطا');
 process.exit(fail ? 1 : 0);

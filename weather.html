@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>آب و هوا | پیش‌بینی دقیق ۷ روزه</title>
 <meta name="theme-color" content="#2f7fd0">
-<meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب وزن‌دار ۱۰ مدل جهانی — همه شهرهای ایران و جهان">
+<meta name="description" content="پیش‌بینی دقیق آب و هوا با ترکیب ۱۰ مدل جهانی و آنسامبل‌های ECMWF و WeatherNext — همه شهرهای ایران و جهان">
 <meta property="og:type" content="website">
 <meta property="og:title" content="آب و هوا | پیش‌بینی دقیق ۷ روزه">
-<meta property="og:description" content="ترکیب وزن‌دار ۱۰ مدل جهانی با بازه عدم‌قطعیت و میزان اطمینان">
+<meta property="og:description" content="ترکیب ۱۰ مدل جهانی و آنسامبل‌های ECMWF و WeatherNext با بازه عدم‌قطعیت و میزان اطمینان">
 <meta property="og:image" content="icon-512.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="icon-192.png">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=20">
+<link rel="stylesheet" href="assets/style.css?v=21">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -32,7 +32,7 @@
 </div></header>
 
 <main class="wrap" id="app" aria-live="polite">
-  <div class="loader" role="status" aria-label="در حال دریافت پیش‌بینی"><div class="sk-hero"><div class="sk sk-ic"></div><div class="sk sk-temp"></div><div class="sk sk-line"></div></div><div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><p>ترکیب ۱۰ مدل جهانی…</p></div>
+  <div class="loader" role="status" aria-label="در حال دریافت پیش‌بینی"><div class="sk-hero"><div class="sk sk-ic"></div><div class="sk sk-temp"></div><div class="sk sk-line"></div></div><div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><p>ترکیب مدل‌ها و آنسامبل‌ها…</p></div>
 </main>
 
 <button type="button" id="robotFab" class="robot-fab" aria-label="باز کردن چت دستیار آب‌وهوا" aria-haspopup="dialog">
@@ -55,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=20"></script>
-<script src="assets/ui.js?v=20"></script>
-<script src="assets/settings.js?v=20"></script>
-<script src="assets/assistant.js?v=20"></script>
-<script src="assets/search.js?v=20"></script>
-<script src="assets/panel.js?v=20"></script>
+<script src="assets/engine.js?v=21"></script>
+<script src="assets/ui.js?v=21"></script>
+<script src="assets/settings.js?v=21"></script>
+<script src="assets/assistant.js?v=21"></script>
+<script src="assets/search.js?v=21"></script>
+<script src="assets/panel.js?v=21"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -109,7 +109,7 @@ async function load(silent,force){
           .then(([nc,aqi])=>{if(lastData===d)render(d,{nowcast:nc,aqi,keepScroll:true})});
         return true;}}catch(_){}
   }
-  if(!silent&&!lastData)app.innerHTML='<div class="loader" role="status" aria-label="در حال دریافت پیش‌بینی"><div class="sk-hero"><div class="sk sk-ic"></div><div class="sk sk-temp"></div><div class="sk sk-line"></div></div><div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><p>ترکیب ۱۰ مدل جهانی…</p></div>';
+  if(!silent&&!lastData)app.innerHTML='<div class="loader" role="status" aria-label="در حال دریافت پیش‌بینی"><div class="sk-hero"><div class="sk sk-ic"></div><div class="sk sk-temp"></div><div class="sk sk-line"></div></div><div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><p>ترکیب مدل‌ها و آنسامبل‌ها…</p></div>';
   let raw;
   try{
     raw=await WX.fetchForecast(CITY.lat,CITY.lon);
@@ -422,7 +422,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=20').then(()=>load('assets/semantic.js?v=20'));
+  __semPromise=load('assets/semantic-model.js?v=21').then(()=>load('assets/semantic.js?v=21'));
   return __semPromise;
 }
 function askAssistant(q){
