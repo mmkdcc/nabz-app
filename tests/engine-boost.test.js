@@ -80,7 +80,7 @@ const block = css.match(/\.icon-btn\{([^}]*)\}/)[1];
 ok(/background:transparent/.test(block) && /border:none/.test(block),
   'آیکون‌های هدر بک‌گراند و قاب ندارند');
 ok(/min-width:44px/.test(block) && /min-height:44px/.test(block), 'ناحیه لمس آیکون هدر حفظ شده');
-ok(fs.readFileSync(__dirname + '/../sw.js', 'utf8').includes('weather-shell-v31'), 'کش v23');
+ok(fs.readFileSync(__dirname + '/../sw.js', 'utf8').includes('weather-shell-v32'), 'کش v23');
 
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

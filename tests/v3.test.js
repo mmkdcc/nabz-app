@@ -49,21 +49,21 @@ function fixture() {
 }
 const data = fixture();
 
-let a = WXA.answer('باران کی می‌آید؟', data, 'قائمشهر');
+let a = WXA.answer('باران کی می‌آید؟', data, 'تهران');
 check('باران با ساعت دقیق', /۱۴/.test(a) && /۸۰٪/.test(a), a);
-a = WXA.answer('فردا چه بپوشم؟', data, 'قائمشهر');
+a = WXA.answer('فردا چه بپوشم؟', data, 'تهران');
 check('پیشنهاد لباس فردا', /فردا/.test(a) && a.length > 30, a);
-a = WXA.answer('سردترین ساعت کی است؟', data, 'قائمشهر');
+a = WXA.answer('سردترین ساعت کی است؟', data, 'تهران');
 check('سردترین ساعت', /سردترین/.test(a), a);
-a = WXA.answer('باد چقدر شدید می‌شود؟', data, 'قائمشهر');
+a = WXA.answer('باد چقدر شدید می‌شود؟', data, 'تهران');
 check('باد با تندباد', /۶۲/.test(a), a);
-a = WXA.answer('when will it rain?', data, 'Qaemshahr');
+a = WXA.answer('when will it rain?', data, 'Tehran');
 check('سؤال انگلیسی باران', a.length > 20, a);
-a = WXA.answer('بهترین روز هفته کدام است؟', data, 'قائمشهر');
+a = WXA.answer('بهترین روز هفته کدام است؟', data, 'تهران');
 check('بهترین روز', /بهترین روز/.test(a), a);
-a = WXA.answer('۶ ساعت آینده چه می‌شود؟', data, 'قائمشهر');
+a = WXA.answer('۶ ساعت آینده چه می‌شود؟', data, 'تهران');
 check('خلاصه ۶ ساعت', /۶ ساعت/.test(a), a);
-a = WXA.answer('سلام', data, 'قائمشهر');
+a = WXA.answer('سلام', data, 'تهران');
 check('پاسخ عمومی با دمای فعلی', /۱۱/.test(a), a);
 
 /* اعلان‌ها */
@@ -88,23 +88,23 @@ check('ساعت سکوت نیمه‌شب', WXS.inQuietHours(new Date(2026, 0, 1,
 check('خارج ساعت سکوت', WXS.inQuietHours(new Date(2026, 0, 1, 12, 0), '23:00', '07:00') === false);
 
 /* --- دستیار غنی و نیت‌های جدید --- */
-let r = WXA.answerRich('باران کی می‌آید؟', data, 'قائمشهر');
+let r = WXA.answerRich('باران کی می‌آید؟', data, 'تهران');
 check('جواب غنی با کارت ساعتی', r.hours && r.hours.length >= 3 && /بارش/.test(r.text), JSON.stringify(r).slice(0,120));
-r = WXA.answerRich('سلام', data, 'قائمشهر');
+r = WXA.answerRich('سلام', data, 'تهران');
 check('سلام و دمای فعلی', /سلام/.test(r.text) && !r.hours, r.text);
-check('رطوبت', /رطوبت/.test(WXA.answer('رطوبت چقدره؟', data, 'قائمشهر')));
-check('امشب', /امشب/.test(WXA.answer('امشب هوا چطوره؟', data, 'قائمشهر')));
-check('مقایسه فردا', /فردا/.test(WXA.answer('فردا گرمتره یا سردتر؟', data, 'قائمشهر')));
-check('یخبندان', /یخبندان|کمینه/.test(WXA.answer('یخبندان داریم؟', data, 'قائمشهر')));
-check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('برای سفر جاده‌ای چطوره؟', data, 'قائمشهر')));
+check('رطوبت', /رطوبت/.test(WXA.answer('رطوبت چقدره؟', data, 'تهران')));
+check('امشب', /امشب/.test(WXA.answer('امشب هوا چطوره؟', data, 'تهران')));
+check('مقایسه فردا', /فردا/.test(WXA.answer('فردا گرمتره یا سردتر؟', data, 'تهران')));
+check('یخبندان', /یخبندان|کمینه/.test(WXA.answer('یخبندان داریم؟', data, 'تهران')));
+check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('برای سفر جاده‌ای چطوره؟', data, 'تهران')));
 
 /* حافظه مکالمه v4 */
 {
   const hist=[{role:'me',text:'فردا باران می‌آید؟'},{role:'bot',text:'...'}];
-  check('پیگیری: پس چتر ببرم؟', /بارش|باران|چتر/.test(WXA.answer('پس چتر ببرم؟',data,'قائمشهر',{history:hist})));
-  check('پیگیری: فردا چی؟ بعد از لباس', /لباس|کاپشن|ژاکت|تی‌شرت/.test(WXA.answer('فردا چی؟',data,'قائمشهر',{history:[{role:'me',text:'امروز چی بپوشم؟'}]})));
-  check('کشاورزی', /آبیاری|بارش/.test(WXA.answer('برای آبیاری باغ چطوره؟',data,'قائمشهر')));
-  check('عکاسی', /عکاسی|نور طلایی/.test(WXA.answer('برای عکاسی کی خوبه؟',data,'قائمشهر')));
+  check('پیگیری: پس چتر ببرم؟', /بارش|باران|چتر/.test(WXA.answer('پس چتر ببرم؟',data,'تهران',{history:hist})));
+  check('پیگیری: فردا چی؟ بعد از لباس', /لباس|کاپشن|ژاکت|تی‌شرت/.test(WXA.answer('فردا چی؟',data,'تهران',{history:[{role:'me',text:'امروز چی بپوشم؟'}]})));
+  check('کشاورزی', /آبیاری|بارش/.test(WXA.answer('برای آبیاری باغ چطوره؟',data,'تهران')));
+  check('عکاسی', /عکاسی|نور طلایی/.test(WXA.answer('برای عکاسی کی خوبه؟',data,'تهران')));
   console.log('حافظه و نیت‌های v4 بررسی شد');
 }
 
@@ -131,7 +131,7 @@ check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('ب�
       sunrise:Array(7).fill('2026-12-29T07:05'),sunset:Array(7).fill('2026-12-29T17:10'),
       _tempSpread:Array(7).fill(1),_nModels:Array(7).fill(10)}, nModels:10 };
   const hist=[];
-  const ask=q=>{ const t=WXA.answer(q,fri,'قائمشهر',{history:hist.slice()});
+  const ask=q=>{ const t=WXA.answer(q,fri,'تهران',{history:hist.slice()});
     hist.push({role:'me',text:q},{role:'bot',text:t}); return t; };
   let t=ask('جمعه وضعیت هوا چیه');
   check('سناریو: جمعه بارانی', /جمعه/.test(t)&&/۹۹٪/.test(t), t);
@@ -144,9 +144,9 @@ check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('ب�
   t=ask('فردا چی');
   check('سناریو: فردا چی = لباس فردا', /فردا/.test(t), t);
   check('نامفهوم = پرسش شفاف، نه متن آماده',
-    /نفهمیدم/.test(WXA.answer('این چیه واقعاً نمی‌دونم چی بگم',fri,'قائمشهر')));
+    /نفهمیدم/.test(WXA.answer('این چیه واقعاً نمی‌دونم چی بگم',fri,'تهران')));
   check('چند قصد در یک پیام',
-    /بارش|باران/.test(WXA.answer('جمعه بارون کی میاد و چی بپوشم؟',fri,'قائمشهر')));
+    /بارش|باران/.test(WXA.answer('جمعه بارون کی میاد و چی بپوشم؟',fri,'تهران')));
 }
 
 
@@ -173,7 +173,7 @@ check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('ب�
       sunrise:Array(7).fill('2026-12-29T07:05'),sunset:Array(7).fill('2026-12-29T17:10'),
       _tempSpread:Array(7).fill(1),_nModels:Array(7).fill(10)}, nModels:10 };
   const hist=[];
-  const ask=q=>{ const t=WXA.answer(q,d2,'قائمشهر',{history:hist.slice()});
+  const ask=q=>{ const t=WXA.answer(q,d2,'تهران',{history:hist.slice()});
     hist.push({role:'me',text:q},{role:'bot',text:t}); return t; };
   let t=ask('از پنجشنبه شب منظورت؟');
   check('تأیید: پنجشنبه شب', /آره/.test(t)&&/پنجشنبه شب/.test(t)&&/۸۵٪/.test(t), t);
@@ -183,15 +183,15 @@ check('سفر و رانندگی', /رانندگی|جاده/.test(WXA.answer('ب�
   t=ask('۲ ساعت دیگه رو میگم برای امروز');
   check('اصلاح کاربر: همان ۲ ساعت، بدون تکرار عین جواب',
     /اصلاحش می‌کنم/.test(t)&&/۰۰:۵۸/.test(t)&&t!==prev, t);
-  check('نیم‌ساعت دیگر', /نیم‌ساعت دیگر/.test(WXA.answer('نیم ساعت دیگه هوا چطوره؟',d2,'قائمشهر')));
-  check('یک ساعت بعد', /۱ ساعت دیگر/.test(WXA.answer('یه ساعت دیگه بارون میاد؟',d2,'قائمشهر')));
-  check('۴۵ دقیقه بعد', /۴۵ دقیقه دیگر/.test(WXA.answer('۴۵ دقیقه بعد وضعیت چیه؟',d2,'قائمشهر')));
-  check('ساعت مشخص امشب', /۲۳:۰۰/.test(WXA.answer('امشب ساعت ۱۱ هوا چطوره؟',d2,'قائمشهر')));
-  check('فردا صبح', /فردا صبح/.test(WXA.answer('فردا صبح هوا چطوره؟',d2,'قائمشهر')));
+  check('نیم‌ساعت دیگر', /نیم‌ساعت دیگر/.test(WXA.answer('نیم ساعت دیگه هوا چطوره؟',d2,'تهران')));
+  check('یک ساعت بعد', /۱ ساعت دیگر/.test(WXA.answer('یه ساعت دیگه بارون میاد؟',d2,'تهران')));
+  check('۴۵ دقیقه بعد', /۴۵ دقیقه دیگر/.test(WXA.answer('۴۵ دقیقه بعد وضعیت چیه؟',d2,'تهران')));
+  check('ساعت مشخص امشب', /۲۳:۰۰/.test(WXA.answer('امشب ساعت ۱۱ هوا چطوره؟',d2,'تهران')));
+  check('فردا صبح', /فردا صبح/.test(WXA.answer('فردا صبح هوا چطوره؟',d2,'تهران')));
   check('نه، برای امروز میگم', /اصلاحش می‌کنم/.test(
-    WXA.answer('نه، برای امروز میگم',d2,'قائمشهر',{history:[{role:'me',text:'فردا هوا چطوره؟'}]})));
+    WXA.answer('نه، برای امروز میگم',d2,'تهران',{history:[{role:'me',text:'فردا هوا چطوره؟'}]})));
   check('اشتباه گفتی', /اصلاحش می‌کنم/.test(
-    WXA.answer('اشتباه گفتی، پنجشنبه شب رو میگم',d2,'قائمشهر')));
+    WXA.answer('اشتباه گفتی، پنجشنبه شب رو میگم',d2,'تهران')));
 }
 
 console.log(`\n${pass} پاس، ${fail} رد`);

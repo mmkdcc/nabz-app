@@ -1,10 +1,10 @@
-# آب و هوا | پیش‌بینی دقیق ۷ روزه
+# نبض | آب‌وهوا و بازار
 
-پیش‌بینی آب و هوای قائمشهر و همه شهرهای ایران و جهان، با رابط مینیمال و موتور پیش‌بینی چندمدلی.
+نبض آب‌وهوای همه شهرهای ایران و جهان و بازار را با رابط مینیمال، موتور پیش‌بینی چندمدلی و ایجنت‌های محلی نشان می‌دهد.
 
 ## لینک سایت
 
-**[https://mmkdcc.github.io/qaemshahr-weather/](https://mmkdcc.github.io/qaemshahr-weather/)**
+**[https://mmkdcc.github.io/nabz-app/](https://mmkdcc.github.io/nabz-app/)**
 
 ## موتور پیش‌بینی چطور کار می‌کند؟
 
@@ -66,7 +66,7 @@ ECMWF، مدل هوش مصنوعی ECMWF (AIFS)، UKMO، ICON، GFS، Météo-Fr
 `widget.html` را در هر صفحه‌ای با iframe بگذارید:
 
 ```html
-<iframe src="https://mmkdcc.github.io/qaemshahr-weather/widget.html?size=medium&theme=light"
+<iframe src="https://mmkdcc.github.io/nabz-app/widget.html?size=medium&theme=light"
         width="440" height="380" style="border:0" loading="lazy"></iframe>
 ```
 
