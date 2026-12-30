@@ -126,9 +126,9 @@ const html = fs.readFileSync(path.join(root, 'weather.html'), 'utf8');
 ok(/\.market-fab\{bottom:calc\(92px/.test(css), 'yellow fab above blue');
 ok(/#ffd94d|#f5b301/.test(css), 'yellow fab color');
 ok(html.indexOf('marketFab') > html.indexOf('robotFab'), 'market fab in page');
-ok(/market-history\.js\?v=28/.test(html) && /market\.js\?v=28/.test(html), 'lazy load market');
+ok(/market-history\.js\?v=29/.test(html) && /market\.js\?v=29/.test(html), 'lazy load market');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-ok(sw.includes('weather-shell-v28'), 'sw v27');
+ok(sw.includes('weather-shell-v29'), 'sw v27');
 ok(!sw.includes('market.js'), 'market not precached (light)');
 
 
@@ -199,4 +199,23 @@ ok(MKT.correlation(data.series.geram18, data.series.dollar) > 0.5,
   'weekly correlation gold-dollar sane');
 a = MKT.createBrain().ask(data, 'تتر بهتره یا دلار؟');
 ok(/دلار دیجیتال/.test(a), 'tether-dollar same underlying');
+/* خلوتی متن‌ها و باگ «م» رنگی + کارت خلاصه و حال‌وهوای بازار (v29) */
+{
+  const fs = require('fs');
+  const src = fs.readFileSync(__dirname + '/../assets/market.js', 'utf8');
+  ok(!/<b>مشاور بازار<\/b>م/.test(src) && /<b>مشاور بازارتم<\/b>/.test(src),
+    'trailing م inside bold welcome');
+  const plain = h => h.replace(/<[^>]+>/g, '');
+  a = MKT.createBrain().ask(data, 'بازار الان چطوره؟');
+  ok(/حال‌وهوای بازار/.test(a), 'overview mood line');
+  ok(plain(a).length < 900, 'overview decluttered: ' + plain(a).length);
+  a = MKT.createBrain().ask(data, 'دلار ماه آینده چقدر می‌شه؟');
+  ok(plain(a).length < 520, 'forecast decluttered: ' + plain(a).length);
+  a = MKT.createBrain().ask(data, '۲۰۰ میلیون دارم یک سال ریسک متوسط');
+  ok(plain(a).length < 800, 'advice decluttered: ' + plain(a).length);
+  const card = MKT.summaryCard(data);
+  ok(/خلاصه بازار/.test(card) && /دلار/.test(card) && plain(card).length < 320,
+    'summary card compact');
+  ok(MKT.summaryCard(down) === '', 'summary card empty without live data');
+}
 console.log('market tests passed:', passed);
