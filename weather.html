@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=15">
+<link rel="stylesheet" href="assets/style.css?v=16">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -55,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=15"></script>
-<script src="assets/ui.js?v=15"></script>
-<script src="assets/settings.js?v=15"></script>
-<script src="assets/assistant.js?v=15"></script>
-<script src="assets/search.js?v=15"></script>
-<script src="assets/panel.js?v=15"></script>
+<script src="assets/engine.js?v=16"></script>
+<script src="assets/ui.js?v=16"></script>
+<script src="assets/settings.js?v=16"></script>
+<script src="assets/assistant.js?v=16"></script>
+<script src="assets/search.js?v=16"></script>
+<script src="assets/panel.js?v=16"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -147,7 +147,7 @@ function render(data,opts){
   /* ---------- hero ---------- */
   let html='<div class="hero">'+
     '<div class="hero-city">'+esc(CITY.n)+'</div>'+
-    '<div class="hero-date">'+dateLabel+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time num">ساعت '+hm(cur.time)+'</span>':'')+'</div>'+
+    '<div class="hero-date">'+dateLabel+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time">ساعت <bdi class="clk" dir="ltr">'+hm(cur.time)+'</bdi></span>':'')+'</div>'+
     '<div class="hero-main"><div class="hero-icon">'+UI.icon(UI.condIcon(cur.weather_code,cur.is_day))+'</div>'+
     '<div class="hero-temp num">'+fmtT(cur.temperature_2m)+'<sup>°</sup></div></div>'+
     '<div class="hero-cond">'+UI.condName(cur.weather_code)+'</div>'+
@@ -189,7 +189,7 @@ function render(data,opts){
     const isDay=hr>=6&&hr<19?1:0;
     const pop=h.precipitation_probability[i];
     hours+='<div class="hour'+(k===0?' now':'')+'">'+
-      '<div class="h-time">'+(k===0?'اکنون':pn(String(hr).padStart(2,'0')))+'</div>'+
+      '<div class="h-time">'+(k===0?'اکنون':'<bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi>')+'</div>'+
       '<div class="h-icon">'+UI.icon(UI.condIcon(h.weather_code[i],isDay))+'</div>'+
       '<div class="h-temp num">'+fmtT(h.temperature_2m[i])+'°</div>'+
       '<div class="h-pop">'+(pop!=null&&pop>=10?pn(Math.round(pop))+'٪':'')+'</div></div>';
@@ -200,7 +200,7 @@ function render(data,opts){
     '<div class="card chart-card" style="margin-top:10px"><div class="chart-legend"><span><i style="background:var(--rain)"></i>احتمال بارش ساعتی (٪)</span></div>'+
     '<div class="precip-chart">'+Array.from({length:24},(_,k)=>{const i=nowIdx+k;if(i>=h.time.length)return '';
       const pop=h.precipitation_probability[i]||0;
-      return '<div class="pc" title="'+pn(Math.round(pop))+'٪"><i style="height:'+Math.max(2,pop*0.62)+'px;opacity:'+(pop>=40?1:pop>=15?.65:.3)+'"></i><span>'+(k%4===0?pn(String(hourOf(h.time[i])).padStart(2,'0')):'')+'</span></div>';}).join('')+
+      return '<div class="pc" title="'+pn(Math.round(pop))+'٪"><i style="height:'+Math.max(2,pop*0.62)+'px;opacity:'+(pop>=40?1:pop>=15?.65:.3)+'"></i><span>'+(k%4===0?'<bdi class="clk" dir="ltr">'+pn(String(hourOf(h.time[i])).padStart(2,'0'))+':۰۰</bdi>':'')+'</span></div>';}).join('')+
     '</div></div></section>';
 
   /* ---------- ۷ روزه ---------- */
@@ -274,7 +274,7 @@ function chartSvg(h,start,count){
     labels+='<text x="'+(PL-6)+'" y="'+(y+3).toFixed(1)+'" fill="var(--muted)" font-size="11" font-weight="600" text-anchor="end">'+Math.round(v)+'°</text>';
   }
   idx.forEach((hi2,i)=>{
-    if(i%4===0)labels+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" fill="var(--muted)" font-size="11" font-weight="600" text-anchor="middle">'+String(hourOf(h.time[hi2])).padStart(2,'0')+'</text>';
+    if(i%4===0)labels+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">'+pn(String(hourOf(h.time[hi2])).padStart(2,'0'))+':۰۰'+'</text>';
     if(i%4===0){
       dots+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(temps[i]).toFixed(1)+'" r="3" fill="var(--accent)"/>';
       dots+='<text x="'+X(i).toFixed(1)+'" y="'+(Y(temps[i])-10).toFixed(1)+'" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">'+Math.round(temps[i])+'°</text>';
@@ -312,7 +312,7 @@ function dayBody(data,di,idxs){
   ].map(([l,v])=>'<div class="fact"><div class="f-l">'+l+'</div><div class="f-v num">'+v+'</div></div>').join('');
   const mini=idxs.filter((_,k)=>k%2===0).map(i=>{
     const hr=hourOf(h.time[i]),pp=h.precipitation_probability[i];
-    return '<div class="mh">'+pn(String(hr).padStart(2,'0'))+'<b class="num">'+fmtT(h.temperature_2m[i])+'°</b>'+
+    return '<div class="mh"><bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi><b class="num">'+fmtT(h.temperature_2m[i])+'°</b>'+
       '<span class="mh-pop">'+(pp!=null&&pp>=10?pn(Math.round(pp))+'٪':'&nbsp;')+'</span></div>';
   }).join('');
   return '<p class="day-summary">'+parts.join(' • ')+'.</p>'+
@@ -385,14 +385,14 @@ window.__asChat=window.__asChat||(()=>{try{const c=JSON.parse(localStorage.getIt
 function asSave(){try{localStorage.setItem('wx-chat',JSON.stringify(window.__asChat.slice(-40)))}catch(_){}}
 let asBusy=false;
 function asRichText(t){
-  return esc(t).replace(/([۰-۹]+(?:٫[۰-۹]+)?(?:٪| درجه| کیلومتر بر ساعت| میلی‌متر| هکتوپاسکال)?)/g,'<b class="num">$1</b>')
-    .replace(/(ساعت <b class="num">[۰-۹:]+<\/b>)/g,'$1');
+  return esc(t).replace(/([۰-۹]{2}:[۰-۹]{2}|[۰-۹]+(?:٫[۰-۹]+)?(?:٪| درجه| کیلومتر بر ساعت| میلی‌متر| هکتوپاسکال)?)/g,'<b class="num" dir="ltr">$1</b>');
+
 }
 function asHoursHtml(hours){
   if(!hours||!hours.length)return '';
   return '<div class="as-hours">'+hours.map(x=>{
     const isDay=x.hour>=6&&x.hour<19?1:0;
-    return '<div class="as-hour"><div class="ah-t num">'+x.time+'</div>'+
+    return '<div class="as-hour"><div class="ah-t"><bdi class="clk" dir="ltr">'+x.time+'</bdi></div>'+
       '<div class="ah-i">'+UI.icon(UI.condIcon(x.code,isDay))+'</div>'+
       '<div class="ah-v num">'+fmtT(x.temp)+'°</div>'+
       '<div class="ah-p num">'+(x.pop!=null&&x.pop>=10?pn(Math.round(x.pop))+'٪':'')+'</div></div>';
@@ -417,7 +417,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=15').then(()=>load('assets/semantic.js?v=15'));
+  __semPromise=load('assets/semantic-model.js?v=16').then(()=>load('assets/semantic.js?v=16'));
   return __semPromise;
 }
 function askAssistant(q){
