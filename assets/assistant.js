@@ -19,7 +19,13 @@
     return pn(n.replace('-', '−').replace('.', '٫'));
   }
   var DAY_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
-  function condName(code) { return global.UI ? global.UI.condName(code) : 'نامشخص'; }
+  function condName(code, isDay) { return global.UI ? global.UI.condName(code, isDay) : 'نامشخص'; }
+  /* زمان‌های API محلیِ شهر و بدون آفست‌اند؛ برای محاسبه داخلی به‌صورت
+     UTC خوانده می‌شوند تا ساعت دستگاه کاربر نتیجه را جابه‌جا نکند. */
+  function localMs(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : NaN;
+  }
   function isRain(c) { return (c >= 51 && c <= 67) || (c >= 80 && c <= 82); }
   function isSnow(c) { return (c >= 71 && c <= 77) || c === 85 || c === 86; }
   function isPrecip(c) { return isRain(c) || isSnow(c) || c === 95 || c === 96 || c === 99; }
@@ -460,7 +466,7 @@
       return out + '.';
     }
     function pointAt(targetMs, label) {
-      var times = h.time.map(function (t) { return Date.parse(t); });
+      var times = h.time.map(localMs);
       if (targetMs <= times[0] || targetMs > times[times.length - 1])
         return 'برای ' + label + ' داده ساعتی در دسترس نیست؛ پیش‌بینی فقط تا ۷ روز آینده است.';
       var i = 0;
@@ -521,7 +527,7 @@
     var off = state.off, topic = state.topic;
 
     if (f.act === 'greeting')
-      return 'سلام! 👋 الآن در ' + city + ' ' + condName(cur.weather_code) +
+      return 'سلام! 👋 الآن در ' + city + ' ' + condName(cur.weather_code, cur.is_day) +
         ' و دما ' + fmt(cur.temperature_2m) + ' درجه است. ازم بپرس مثلاً «بارون کی میاد؟» یا «جمعه هوا چطوره؟»';
     if (f.act === 'thanks')
       return 'خواهش می‌کنم 🌤️ هر وقت درباره هوا سؤالی داشتی اینجام.';
@@ -548,12 +554,12 @@
 
     /* زمان نقطه‌ای: نسبی یا ساعت مشخص */
     if (f.rel != null)
-      return ack + C.pointAt(Date.parse(cur.time) + f.rel * 60000, relativeLabel(f.rel, q));
+      return ack + C.pointAt(localMs(cur.time) + f.rel * 60000, relativeLabel(f.rel, q));
     if (f.clock) {
       var base = d && d.time[off] ? d.time[off] : (cur.time || '').slice(0, 10);
-      var target = Date.parse(base + 'T' + String(f.clock.hour).padStart(2, '0') + ':' +
+      var target = localMs(base + 'T' + String(f.clock.hour).padStart(2, '0') + ':' +
         String(f.clock.minute).padStart(2, '0') + ':00');
-      var nowMs = Date.parse(cur.time);
+      var nowMs = localMs(cur.time);
       if (!state.dayExplicit && target <= nowMs) target += 864e5;
       var label = (state.period ? C.periodLabel(off, state.period) + ' ' : '') +
         (!state.period && (off > 0 || target - nowMs > 12 * 3600000) ? C.dayName(off || 1) + ' ' : '') +
@@ -658,7 +664,7 @@
         }
         if (f.now || (!state.dayExplicit && !state.period))
           return ack + 'دما الآن در ' + city + ' ' + fmt(cur.temperature_2m) + ' درجه است' +
-            ' (احساس ' + fmt(cur.apparent_temperature) + ' درجه) و ' + condName(cur.weather_code) + '.';
+            ' (احساس ' + fmt(cur.apparent_temperature) + ' درجه) و ' + condName(cur.weather_code, cur.is_day) + '.';
         if (state.period) return ack + C.periodAnswer(off, state.period);
         if (d) return ack + 'دمای ' + C.dayName(off) + ' در ' + city + ' بین ' +
           fmt(d.temperature_2m_min[off]) + ' تا ' + fmt(d.temperature_2m_max[off]) + ' درجه است؛ ' +
@@ -873,7 +879,7 @@
       }
       case 'weather': {
         if (f.now)
-          return ack + 'الآن در ' + city + ' ' + condName(cur.weather_code) + ' است و دما ' +
+          return ack + 'الآن در ' + city + ' ' + condName(cur.weather_code, cur.is_day) + ' است و دما ' +
             fmt(cur.temperature_2m) + ' درجه (احساس ' + fmt(cur.apparent_temperature) + ' درجه)، رطوبت ' +
             fmt(cur.relative_humidity_2m) + '٪ و باد ' + fmt(cur.wind_speed_10m) + ' کیلومتر بر ساعت.';
         if (state.weekend && d) {

@@ -47,7 +47,11 @@
     80:'رگبار خفیف',81:'رگبار متوسط',82:'رگبار شدید',85:'بارش برف',86:'بارش برف سنگین',
     95:'رعدوبرق',96:'رعدوبرق و تگرگ',99:'رعدوبرق شدید و تگرگ'
   };
-  function condName(code) { return WMO[code] || 'نامشخص'; }
+  function condName(code, isDay) {
+    if (isDay === 0 && code === 0) return 'صاف';
+    if (isDay === 0 && code === 1) return 'غالباً صاف';
+    return WMO[code] || 'نامشخص';
+  }
   function condIcon(code, isDay) {
     if (code === 0) return isDay === 0 ? 'moon' : 'sun';
     if (code === 1 || code === 2) return isDay === 0 ? 'cloudMoon' : 'cloudSun';
