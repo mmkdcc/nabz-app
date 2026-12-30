@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=16">
+<link rel="stylesheet" href="assets/style.css?v=17">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -27,7 +27,7 @@
   <div class="spacer"></div>
   <a class="icon-btn" href="city.html"><span data-ic="search"></span><span class="lbl">جستجوی شهر</span></a>
   <button class="icon-btn" id="pinBtn" type="button" aria-pressed="false"><span id="pinIc">📍</span><span class="lbl" id="pinLbl">پین در صفحه اصلی</span></button>
-  <button class="icon-btn" id="shareBtn" type="button"><span class="lbl">اشتراک‌گذاری</span></button>
+  <button class="icon-btn" id="shareBtn" type="button" aria-label="اشتراک‌گذاری"><span data-ic="share"></span><span class="lbl">اشتراک‌گذاری</span></button>
   <button class="icon-btn" id="refreshBtn" type="button"><span data-ic="refresh"></span><span class="lbl">بروزرسانی</span></button>
 </div></header>
 
@@ -55,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=16"></script>
-<script src="assets/ui.js?v=16"></script>
-<script src="assets/settings.js?v=16"></script>
-<script src="assets/assistant.js?v=16"></script>
-<script src="assets/search.js?v=16"></script>
-<script src="assets/panel.js?v=16"></script>
+<script src="assets/engine.js?v=17"></script>
+<script src="assets/ui.js?v=17"></script>
+<script src="assets/settings.js?v=17"></script>
+<script src="assets/assistant.js?v=17"></script>
+<script src="assets/search.js?v=17"></script>
+<script src="assets/panel.js?v=17"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -148,7 +148,7 @@ function render(data,opts){
   let html='<div class="hero">'+
     '<div class="hero-city">'+esc(CITY.n)+'</div>'+
     '<div class="hero-date">'+dateLabel+(cur.time?'<span aria-hidden="true">•</span><span class="hero-time">ساعت <bdi class="clk" dir="ltr">'+hm(cur.time)+'</bdi></span>':'')+'</div>'+
-    '<div class="hero-main"><div class="hero-icon">'+UI.icon(UI.condIcon(cur.weather_code,cur.is_day))+'</div>'+
+    '<div class="hero-main"><div class="hero-icon cond-'+UI.condIcon(cur.weather_code,cur.is_day)+'">'+UI.icon(UI.condIcon(cur.weather_code,cur.is_day))+'</div>'+
     '<div class="hero-temp num">'+fmtT(cur.temperature_2m)+'<sup>°</sup></div></div>'+
     '<div class="hero-cond">'+UI.condName(cur.weather_code)+'</div>'+
     '<div class="hero-sub">احساس <b>'+fmtT(cur.apparent_temperature)+'°</b>'+
@@ -381,8 +381,10 @@ document.getElementById('refreshBtn').addEventListener('click',async function(){
   const ic2=this.querySelector('svg');if(ic2)ic2.classList.remove('spin');
 });
 /* ---------- دستیار: چت مدرن با حافظه در رندر مجدد ---------- */
-window.__asChat=window.__asChat||(()=>{try{const c=JSON.parse(localStorage.getItem('wx-chat')||'[]');return Array.isArray(c)?c.slice(-40):[]}catch(_){return[]}})();
-function asSave(){try{localStorage.setItem('wx-chat',JSON.stringify(window.__asChat.slice(-40)))}catch(_){}}
+/* چت فقط در حافظه همین بازدید است؛ با هر رفرش از نو شروع می‌شود */
+try{localStorage.removeItem('wx-chat')}catch(_){}
+window.__asChat=[];
+function asSave(){window.__asChat=window.__asChat.slice(-40)}
 let asBusy=false;
 function asRichText(t){
   return esc(t).replace(/([۰-۹]{2}:[۰-۹]{2}|[۰-۹]+(?:٫[۰-۹]+)?(?:٪| درجه| کیلومتر بر ساعت| میلی‌متر| هکتوپاسکال)?)/g,'<b class="num" dir="ltr">$1</b>');
@@ -417,7 +419,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=16').then(()=>load('assets/semantic.js?v=16'));
+  __semPromise=load('assets/semantic-model.js?v=17').then(()=>load('assets/semantic.js?v=17'));
   return __semPromise;
 }
 function askAssistant(q){
@@ -477,7 +479,14 @@ document.getElementById('shareBtn').addEventListener('click',async()=>{
     wxToast(ok?'لینک پیش‌بینی کپی شد ✓':'کپی نشد؛ لینک را دستی بردار');}
   catch(_){wxToast('اشتراک‌گذاری در این مرورگر ممکن نیست');}
 });
-document.addEventListener('wx-settings',()=>{if(lastData)render(lastData,{keepScroll:true,aqi:window.__wxAqi});});
+let __lastSetSig=null;
+document.addEventListener('wx-settings',e=>{
+  const s=Object.assign({},e.detail);delete s.theme; /* تغییر فقط تم = بدون رندر دوباره */
+  const sig=JSON.stringify(s);
+  if(sig===__lastSetSig)return;
+  __lastSetSig=sig;
+  if(lastData)render(lastData,{keepScroll:true,aqi:window.__wxAqi});
+});
 document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
     e.preventDefault();openChat();}
