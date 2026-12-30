@@ -793,3 +793,20 @@ body.windy::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:non
   .temp-line,.chart-dot,.precip-chart .pc i,.nc-bars i{animation:none!important}
   .temp-line{stroke-dashoffset:0}
 }
+
+/* ===== v20: آیکون‌های رنگی واقعی؛ خود عنصر رنگ دارد، نه لایه روی آن ===== */
+.wx-rays{transform-box:fill-box;transform-origin:center;animation:wxSpin 26s linear infinite}
+.wx-sun,.h-icon .wx-sun,.d-icon .wx-sun,.ah-i .wx-sun,.tile .wx-uv{animation:none}
+.hero-icon .wx-sun,.live-icon .wx-sun{animation:none}
+.hero-icon .wx-rays,.live-icon .wx-rays{animation-duration:15s}
+.wx-cloudSun .wx-rays,.wx-cloudMoon .wx-rays{animation-duration:30s}
+.scene-sleet i{width:2px;height:13px;border-radius:99px;background:linear-gradient(transparent,var(--rain));
+  animation:wxFall .85s linear infinite;animation-delay:calc(var(--i)*-.11s)}
+.hour.cond-sleet::before,.as-hour.cond-sleet::before,.mh.cond-sleet::before{opacity:1;
+  background:repeating-linear-gradient(102deg,transparent 0 13px,rgba(90,170,240,.34) 13px 14px,transparent 14px 27px),
+             radial-gradient(circle,rgba(220,242,255,.9) 1.4px,transparent 2.1px);
+  background-size:34px 52px,26px 38px;animation:cardRain .8s linear infinite,cardSnow 3.4s linear infinite}
+.day.cond-sleet .d-icon::after{content:"";position:absolute;inset:-9px -13px;pointer-events:none;border-radius:50%;
+  background:repeating-linear-gradient(102deg,transparent 0 9px,rgba(90,170,240,.4) 9px 10px,transparent 10px 19px);
+  background-size:24px 38px;animation:cardRain .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.wx-rays{animation:none!important}}

@@ -1,5 +1,5 @@
 /* Service worker: آفلاین برای پوسته سایت؛ داده آب‌وهوا همیشه تازه از شبکه */
-const CACHE = 'weather-shell-v19';
+const CACHE = 'weather-shell-v20';
 /* مدل معنایی (۲۹۳KB) عمداً در precache نیست؛ فقط وقتی چت باز شود دانلود و همان‌جا کش می‌شود */
 const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'assets/style.css', 'assets/engine.js', 'assets/ui.js', 'assets/settings.js', 'assets/assistant.js', 'assets/panel.js', 'assets/search.js', 'widget.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
