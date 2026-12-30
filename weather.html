@@ -11,7 +11,8 @@
 <meta property="og:description" content="ترکیب ۱۰ مدل جهانی و آنسامبل‌های ECMWF و WeatherNext با بازه عدم‌قطعیت و میزان اطمینان">
 <meta property="og:image" content="icon-512.png">
 <meta name="twitter:card" content="summary">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://api.open-meteo.com">
@@ -19,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=32">
+<link rel="stylesheet" href="assets/style.css?v=33">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -85,21 +86,21 @@
   fab.addEventListener('click',function(){
     if(window.MKT||loading)return;
     fab.classList.add('mk-loading');
-    loading=load('assets/market-history.js?v=32')
-      .then(function(){return load('assets/market-model.js?v=32');})
-      .then(function(){return load('assets/market.js?v=32');})
+    loading=load('assets/market-history.js?v=33')
+      .then(function(){return load('assets/market-model.js?v=33');})
+      .then(function(){return load('assets/market.js?v=33');})
       .then(function(){fab.classList.remove('mk-loading');fab.click();})
       .catch(function(){loading=null;fab.classList.remove('mk-loading');});
   });
 })();
 </script>
 
-<script src="assets/engine.js?v=32"></script>
-<script src="assets/ui.js?v=32"></script>
-<script src="assets/settings.js?v=32"></script>
-<script src="assets/assistant.js?v=32"></script>
-<script src="assets/search.js?v=32"></script>
-<script src="assets/panel.js?v=32"></script>
+<script src="assets/engine.js?v=33"></script>
+<script src="assets/ui.js?v=33"></script>
+<script src="assets/settings.js?v=33"></script>
+<script src="assets/assistant.js?v=33"></script>
+<script src="assets/search.js?v=33"></script>
+<script src="assets/panel.js?v=33"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -481,7 +482,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=32').then(()=>load('assets/semantic.js?v=32'));
+  __semPromise=load('assets/semantic-model.js?v=33').then(()=>load('assets/semantic.js?v=33'));
   return __semPromise;
 }
 function askAssistant(q){

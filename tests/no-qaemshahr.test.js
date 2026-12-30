@@ -18,7 +18,7 @@ ok(!readme.includes(cityFa), 'README بدون توضیح شهر خاص');
 ok(readme.startsWith('# نبض'), 'عنوان README نبض است');
 const search = read('assets/search.js');
 ok(search.includes(cityFa), 'داده شهری در فهرست شهرها حفظ شده');
-ok(read('sw.js').includes('weather-shell-v32'), 'کش v32');
+ok(read('sw.js').includes('weather-shell-v33'), 'کش v32');
 ok(read('manifest.json').includes('"short_name": "نبض"'), 'نام کوتاه PWA نبض است');
 
 console.log(`\n${pass} پاس، ${fail} رد`);
