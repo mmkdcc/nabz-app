@@ -1,0 +1,21 @@
+/* خوانایی ساعت: اندازه، کنتراست و برجستگی ساعت فعلی */
+'use strict';
+const fs=require('fs');let pass=0,fail=0;
+const ok=(c,n)=>{c?pass++:(fail++,console.log('FAIL',n));};
+const css=fs.readFileSync('assets/style.css','utf8');
+const html=fs.readFileSync('weather.html','utf8');
+const sw=fs.readFileSync('sw.js','utf8');
+const rule=sel=>{const m=css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\{([^}]*)\\}'));return m?m[1]:'';};
+const size=r=>parseFloat((r.match(/font-size:([\d.]+)rem/)||[])[1]||0);
+ok(size(rule('.hero-date'))>=0.9,'hero clock >= .9rem');
+ok(!rule('.hero-date').includes('--faint'),'hero clock not faint');
+ok(rule('.hero-date').includes('tabular-nums'),'hero tabular nums');
+ok(rule('.hero-date .hero-time').includes('--accent'),'hero time accent');
+ok(html.includes('hero-time'),'hero time span rendered');
+ok(size(rule('.hour .h-time'))>=0.78,'hourly time >= .78rem');
+ok(!rule('.hour .h-time').includes('--faint'),'hourly time not faint');
+ok(rule('.hour.now .h-time').includes('--accent'),'current hour accent');
+ok(size(rule('.precip-chart .pc span'))>=0.66,'precip labels >= .66rem');
+ok(!html.includes('fill="var(--faint)" font-size="10"'),'chart labels not tiny/faint');
+ok(sw.includes('weather-shell-v15'),'cache v15');
+console.log(`clock: ${pass} pass, ${fail} fail`);process.exit(fail?1:0);
