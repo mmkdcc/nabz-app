@@ -49,7 +49,7 @@ function fixture() {
   };
 }
 const data = fixture();
-const ask = (q, hist) => WXA.answer(q, data, 'قائمشهر', hist ? { history: hist } : undefined);
+const ask = (q, hist) => WXA.answer(q, data, 'تهران', hist ? { history: hist } : undefined);
 const fa = n => String(n).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const hh = n => fa(String(n).padStart(2, '0')) + ':۰۰';
 
