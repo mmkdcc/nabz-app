@@ -59,7 +59,8 @@ button{font-family:inherit;cursor:pointer}
 .hero{padding:44px 0 8px;text-align:center;animation:rise .6s cubic-bezier(.22,1,.36,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .hero-city{font-size:1.05rem;font-weight:700;color:var(--text)}
-.hero-date{font-size:.8rem;color:var(--faint);margin-top:2px}
+.hero-date{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 14px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:.92rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.hero-date .hero-time{font-weight:800;color:var(--accent);letter-spacing:.2px}
 .hero-main{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0 2px}
 .hero-icon{width:84px;height:84px;color:var(--accent);flex-shrink:0}
 .hero-icon svg{width:100%;height:100%}
@@ -97,7 +98,8 @@ section:nth-of-type(4){animation-delay:.15s}
   border:1px solid transparent;transition:background .2s;
 }
 .hour.now{background:var(--card2);border-color:var(--line)}
-.hour .h-time{font-size:.68rem;color:var(--faint);font-weight:600}
+.hour .h-time{font-size:.8rem;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.hour.now .h-time{color:var(--accent);font-weight:800}
 .hour .h-icon{width:26px;height:26px;margin:7px auto 5px;color:var(--muted)}
 .hour .h-icon svg{width:100%;height:100%}
 .hour .h-temp{font-size:.95rem;font-weight:700}
@@ -393,7 +395,7 @@ section:nth-of-type(4){animation-delay:.15s}
 .precip-chart{display:flex;align-items:flex-end;gap:3px;height:86px;direction:ltr;padding:6px 4px 0}
 .precip-chart .pc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
 .precip-chart .pc i{width:100%;max-width:16px;border-radius:4px 4px 2px 2px;background:var(--rain);min-height:2px}
-.precip-chart .pc span{font-size:.58rem;color:var(--faint)}
+.precip-chart .pc span{font-size:.68rem;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 
 /* ===== دکمه شناور ربات + پنل چت ===== */
 .robot-fab{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));inset-inline-end:20px;z-index:60;
