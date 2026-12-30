@@ -29,7 +29,7 @@ ok(UI.precipKind(73,-2).label==='احتمال برف','snow code -> snow label')
 ok(UI.precipKind(3,-1).label==='احتمال برف','cold cloudy -> snow label');
 ok(UI.precipKind(3,12).label==='احتمال باران','warm cloudy -> rain label');
 ok(UI.precipKind(95,15).label==='احتمال رعدوبرق','thunder label');
-ok(html.includes('pk.short')&&html.includes('pk.label'),'hourly percent labelled');
+ok(!html.includes('pk.short')&&html.includes('pk.label'),'hourly percent clean icon+percent');
 ok(html.includes("UI.precipKind(x.code,x.temp)"),'assistant percent labelled');
-ok(html.includes('درصد یعنی احتمال باران یا برف'),'percent explained in hint');
+ok(html.includes('٪ یعنی احتمال بارش'),'percent explained in hint');
 console.log(`live-ui: ${pass} pass, ${fail} fail`);process.exit(fail?1:0);

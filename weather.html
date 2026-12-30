@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=18">
+<link rel="stylesheet" href="assets/style.css?v=19">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -55,12 +55,12 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=18"></script>
-<script src="assets/ui.js?v=18"></script>
-<script src="assets/settings.js?v=18"></script>
-<script src="assets/assistant.js?v=18"></script>
-<script src="assets/search.js?v=18"></script>
-<script src="assets/panel.js?v=18"></script>
+<script src="assets/engine.js?v=19"></script>
+<script src="assets/ui.js?v=19"></script>
+<script src="assets/settings.js?v=19"></script>
+<script src="assets/assistant.js?v=19"></script>
+<script src="assets/search.js?v=19"></script>
+<script src="assets/panel.js?v=19"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -137,6 +137,8 @@ function render(data,opts){
   lastData=data;window.__wxData=data;window.__wxCity=CITY;window.__wxAqi=opts.aqi||window.__wxAqi;
   if(!opts.cachedAt)WXS.checkAlerts(data,window.__wxAqi).catch(()=>{});
   const cur=data.current,h=data.hourly,d=data.daily;
+  document.body.dataset.cond=UI.condIcon(cur.weather_code,cur.is_day);
+  document.body.classList.toggle('windy',(cur.wind_gusts_10m||0)>=40);
   const nowIdx=Math.max(0,h.time.findIndex(t=>t.slice(0,13)>=(cur.time||'').slice(0,13)));
   const today=d&&d.time[0];
   const confNow=WX.confidence(cur._tempSpread,cur._nModels||data.nModels,0);
@@ -175,7 +177,7 @@ function render(data,opts){
       else if(firstRain===0){txt='هم‌اکنون بارش در جریان است';sub='مجموع ۲ ساعت آینده: '+fmt(total,1)+' میلی‌متر';}
       else{txt='بارش حدود '+pn(firstRain*15)+' دقیقه دیگر شروع می‌شود';sub='مجموع ۲ ساعت آینده: '+fmt(total,1)+' میلی‌متر';}
       const bars=vals.map(v=>'<i style="height:'+Math.max(3,Math.round((v||0)/Math.max(maxV,0.1)*34))+'px;opacity:'+((v||0)>0.05?0.9:0.25)+'"></i>').join('');
-      html+='<section><div class="card nowcast">'+UI.icon('rain')+
+      html+='<section><div class="card nowcast cond-'+UI.precipKind(cur.weather_code,cur.temperature_2m).icon+'">'+UI.icon(UI.precipKind(cur.weather_code,cur.temperature_2m).icon==='snow'?'snow':'rain')+
         '<div><div class="nc-text">'+txt+'</div><div class="nc-sub">'+sub+'</div></div>'+
         '<div class="nc-bars" aria-hidden="true">'+bars+'</div></div></section>';
     }
@@ -189,16 +191,16 @@ function render(data,opts){
     const isDay=hr>=6&&hr<19?1:0;
     const pop=h.precipitation_probability[i];
     const pk=UI.precipKind(h.weather_code[i],h.temperature_2m[i]);
-    hours+='<div class="hour'+(k===0?' now':'')+'">'+
+    hours+='<div class="hour cond-'+UI.condIcon(h.weather_code[i],isDay)+(k===0?' now':'')+'">'+
       '<div class="h-time">'+(k===0?'اکنون':'<bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi>')+'</div>'+
       '<div class="h-icon">'+UI.icon(UI.condIcon(h.weather_code[i],isDay))+'</div>'+
       '<div class="h-temp num">'+fmtT(h.temperature_2m[i])+'°</div>'+
-      '<div class="h-pop" title="'+pk.label+'" aria-label="'+pk.label+' '+(pop!=null?pn(Math.round(pop))+'٪':'')+'">'+(pop!=null&&pop>=10?UI.icon(pk.icon)+'<span>'+pk.short+' '+pn(Math.round(pop))+'٪</span>':'')+'</div></div>';
+      '<div class="h-pop" title="'+pk.label+'" aria-label="'+pk.label+' '+(pop!=null?pn(Math.round(pop))+'٪':'')+'">'+(pop!=null&&pop>=10?UI.icon(pk.icon)+'<span>'+pn(Math.round(pop))+'٪</span>':'')+'</div></div>';
   }
-  html+='<section><div class="sec-head"><h2>۲۴ ساعت آینده</h2><span class="hint">دما و احتمال بارش؛ درصد یعنی احتمال باران یا برف همان ساعت</span></div>'+
+  html+='<section><div class="sec-head"><h2>۲۴ ساعت آینده</h2><span class="hint">٪ یعنی احتمال بارش همان ساعت؛ قطره باران، دانه برف</span></div>'+
     '<div class="hourly-scroll"><div class="hourly">'+hours+'</div></div>'+
     '<div class="card chart-card">'+chartSvg(h,nowIdx,H)+'</div>'+
-    '<div class="card chart-card" style="margin-top:10px"><div class="chart-legend"><span><i style="background:var(--rain)"></i>احتمال بارش ساعتی (٪)؛ آبی باران، روشن برف</span></div>'+
+    '<div class="card chart-card" style="margin-top:10px"><div class="chart-legend"><span><i style="background:var(--rain)"></i>احتمال بارش (٪)</span><span>آبی باران، روشن برف</span></div>'+
     '<div class="precip-chart">'+Array.from({length:24},(_,k)=>{const i=nowIdx+k;if(i>=h.time.length)return '';
       const pop=h.precipitation_probability[i]||0;
       const pk=UI.precipKind(h.weather_code[i],h.temperature_2m[i]);
@@ -218,11 +220,11 @@ function render(data,opts){
       const pop=d.precipitation_probability_max[di];
       const conf=WX.confidence(d._tempSpread[di],d._nModels[di]||data.nModels,di*24+12);
       const idxs=h.time.map((t,i)=>t.slice(0,10)===dateStr?i:-1).filter(i=>i>=0);
-      rows+='<div class="day'+(di===0?' open':'')+'">'+
+      rows+='<div class="day cond-'+UI.condIcon(d.weather_code[di],1)+(di===0?' open':'')+'">'+
         '<button type="button" class="day-head" aria-expanded="'+(di===0)+'">'+
         '<span class="d-name">'+name+'<small>'+sub+'</small></span>'+
         '<span class="d-icon">'+UI.icon(UI.condIcon(d.weather_code[di],1))+'</span>'+
-        '<span class="d-pop" title="'+UI.precipKind(d.weather_code[di],lo).label+'">'+(pop!=null&&pop>=10?UI.icon(UI.precipKind(d.weather_code[di],lo).icon)+UI.precipKind(d.weather_code[di],lo).short+' '+pn(Math.round(pop))+'٪':'')+'</span>'+
+        '<span class="d-pop" title="'+UI.precipKind(d.weather_code[di],lo).label+'">'+(pop!=null&&pop>=10?UI.icon(UI.precipKind(d.weather_code[di],lo).icon)+pn(Math.round(pop))+'٪':'')+'</span>'+
         '<span class="d-range"><span class="lo num">'+fmtT(lo)+'°</span>'+
         '<span class="range-track"><span class="range-fill" style="left:'+left+'%;width:'+width+'%"></span></span>'+
         '<span class="hi num">'+fmtT(hi)+'°</span></span>'+
@@ -230,7 +232,7 @@ function render(data,opts){
         '<span class="d-arrow">‹</span></button>'+
         '<div class="day-body">'+dayBody(data,di,idxs)+'</div></div>';
     });
-    html+='<section><div class="sec-head"><h2>۷ روز آینده</h2><span class="hint">برای جزئیات هر روز را لمس کن</span></div>'+
+    html+='<section><div class="sec-head"><h2>۷ روز آینده</h2><span class="hint">٪ یعنی احتمال بارش آن روز</span></div>'+
       '<div class="card days">'+rows+'</div></section>';
   }
 
@@ -239,7 +241,6 @@ function render(data,opts){
     tiles(data,nowIdx,opts.aqi)+'</div></section>';
 
   html+='<div class="footer">پیش‌بینی از ترکیب وزن‌دار '+pn(data.nModels)+' مدل جهانی'+
-    (data.modelNames.length?' ('+data.modelNames.join('، ')+')':'')+
     '<br>داده خام از <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>'+
     ' • بازه روشن نمودار، عدم‌قطعیت مدل‌هاست</div>';
 
@@ -278,7 +279,7 @@ function chartSvg(h,start,count){
   idx.forEach((hi2,i)=>{
     if(i%4===0)labels+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">'+pn(String(hourOf(h.time[hi2])).padStart(2,'0'))+':۰۰'+'</text>';
     if(i%4===0){
-      dots+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(temps[i]).toFixed(1)+'" r="3" fill="var(--accent)"/>';
+      dots+='<circle class="chart-dot" cx="'+X(i).toFixed(1)+'" cy="'+Y(temps[i]).toFixed(1)+'" r="3" fill="var(--accent)"/>';
       dots+='<text x="'+X(i).toFixed(1)+'" y="'+(Y(temps[i])-10).toFixed(1)+'" fill="var(--text)" font-size="11" font-weight="700" text-anchor="middle">'+Math.round(temps[i])+'°</text>';
     }
   });
@@ -286,7 +287,7 @@ function chartSvg(h,start,count){
     '<span><i class="band-key"></i>بازه عدم‌قطعیت مدل‌ها</span></div>'+
     '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;direction:ltr" role="img" aria-label="نمودار دمای ۲۴ ساعت آینده با بازه عدم‌قطعیت">'+
     grid+'<polygon points="'+bandTop+' '+bandBot+'" fill="var(--soft)"/>'+
-    '<polyline points="'+line+'" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<polyline class="temp-line" points="'+line+'" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'+
     dots+labels+'</svg>';
 }
 
@@ -314,8 +315,8 @@ function dayBody(data,di,idxs){
   ].map(([l,v])=>'<div class="fact"><div class="f-l">'+l+'</div><div class="f-v num">'+v+'</div></div>').join('');
   const mini=idxs.filter((_,k)=>k%2===0).map(i=>{
     const hr=hourOf(h.time[i]),pp=h.precipitation_probability[i];
-    return '<div class="mh"><bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi><b class="num">'+fmtT(h.temperature_2m[i])+'°</b>'+
-      '<span class="mh-pop" title="'+UI.precipKind(h.weather_code[i],h.temperature_2m[i]).label+'">'+(pp!=null&&pp>=10?UI.icon(UI.precipKind(h.weather_code[i],h.temperature_2m[i]).icon)+UI.precipKind(h.weather_code[i],h.temperature_2m[i]).short+' '+pn(Math.round(pp))+'٪':'&nbsp;')+'</span></div>';
+    return '<div class="mh cond-'+UI.condIcon(h.weather_code[i],hr>=6&&hr<19?1:0)+'"><bdi class="clk" dir="ltr">'+pn(String(hr).padStart(2,'0'))+':۰۰</bdi><b class="num">'+fmtT(h.temperature_2m[i])+'°</b>'+
+      '<span class="mh-pop" title="'+UI.precipKind(h.weather_code[i],h.temperature_2m[i]).label+'">'+(pp!=null&&pp>=10?UI.icon(UI.precipKind(h.weather_code[i],h.temperature_2m[i]).icon)+pn(Math.round(pp))+'٪':'&nbsp;')+'</span></div>';
   }).join('');
   return '<p class="day-summary">'+parts.join(' • ')+'.</p>'+
     '<div class="day-facts">'+facts+'</div>'+
@@ -396,10 +397,10 @@ function asHoursHtml(hours){
   if(!hours||!hours.length)return '';
   return '<div class="as-hours">'+hours.map(x=>{
     const isDay=x.hour>=6&&x.hour<19?1:0;
-    return '<div class="as-hour"><div class="ah-t"><bdi class="clk" dir="ltr">'+x.time+'</bdi></div>'+
+    return '<div class="as-hour cond-'+UI.condIcon(x.code,isDay)+'"><div class="ah-t"><bdi class="clk" dir="ltr">'+x.time+'</bdi></div>'+
       '<div class="ah-i">'+UI.icon(UI.condIcon(x.code,isDay))+'</div>'+
       '<div class="ah-v num">'+fmtT(x.temp)+'°</div>'+
-      '<div class="ah-p num" title="'+UI.precipKind(x.code,x.temp).label+'">'+(x.pop!=null&&x.pop>=10?UI.icon(UI.precipKind(x.code,x.temp).icon)+'<span>'+UI.precipKind(x.code,x.temp).short+' '+pn(Math.round(x.pop))+'٪</span>':'')+'</div></div>';
+      '<div class="ah-p num" title="'+UI.precipKind(x.code,x.temp).label+'">'+(x.pop!=null&&x.pop>=10?UI.icon(UI.precipKind(x.code,x.temp).icon)+'<span>'+pn(Math.round(x.pop))+'٪</span>':'')+'</div></div>';
   }).join('')+'</div>';
 }
 function asRowHtml(m){
@@ -421,7 +422,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=18').then(()=>load('assets/semantic.js?v=18'));
+  __semPromise=load('assets/semantic-model.js?v=19').then(()=>load('assets/semantic.js?v=19'));
   return __semPromise;
 }
 function askAssistant(q){

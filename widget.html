@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=18">
+<link rel="stylesheet" href="assets/style.css?v=19">
 <style>
   body{background:transparent;min-height:auto}
   .w{margin:0 auto;padding:10px}
@@ -48,9 +48,9 @@
     <div class="w-days" id="days"></div>
   </a>
 </div>
-<script src="assets/engine.js?v=18"></script>
-<script src="assets/ui.js?v=18"></script>
-<script src="assets/settings.js?v=18"></script>
+<script src="assets/engine.js?v=19"></script>
+<script src="assets/ui.js?v=19"></script>
+<script src="assets/settings.js?v=19"></script>
 <script>
 'use strict';
 /* پارامترها: ?name=تهران&lat=35.69&lon=51.39&size=compact|medium|wide&theme=light|dark|auto&unit=c|f&refresh=15 */
@@ -89,9 +89,9 @@ async function load(){
     document.getElementById('days').innerHTML=d.daily.time.slice(0,n).map((t,i)=>{
       const pop=d.daily.precipitation_probability_max[i];
       return '<div class="w-day">'+(i===0?'امروز':DN[new Date(t+'T12:00:00Z').getUTCDay()].slice(0,3))+
-        '<div class="wd-icon">'+UI.icon(UI.condIcon(d.daily.weather_code[i],1))+'</div>'+
+        '<div class="wd-icon cond-'+UI.condIcon(d.daily.weather_code[i],1)+'">'+UI.icon(UI.condIcon(d.daily.weather_code[i],1))+'</div>'+
         '<b>'+fmtT(d.daily.temperature_2m_max[i])+'°</b>'+fmtT(d.daily.temperature_2m_min[i])+'°'+
-        '<div class="wd-pop">'+(pop!=null&&pop>=10?UI.pn(Math.round(pop))+'٪':'&nbsp;')+'</div></div>';
+        '<div class="wd-pop" title="احتمال بارش">'+(pop!=null&&pop>=10?UI.icon(UI.precipKind(d.daily.weather_code[i],d.daily.temperature_2m_min[i]).icon)+UI.pn(Math.round(pop))+'٪':'&nbsp;')+'</div></div>';
     }).join('');
   }catch(e){
     document.getElementById('badge').textContent='آفلاین';

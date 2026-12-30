@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=18">
+<link rel="stylesheet" href="assets/style.css?v=19">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -49,11 +49,11 @@
   <div class="footer">داده: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> · قابل نصب، آفلاین</div>
 </main>
 
-<script src="assets/engine.js?v=18"></script>
-<script src="assets/ui.js?v=18"></script>
-<script src="assets/settings.js?v=18"></script>
-<script src="assets/search.js?v=18"></script>
-<script src="assets/panel.js?v=18"></script>
+<script src="assets/engine.js?v=19"></script>
+<script src="assets/ui.js?v=19"></script>
+<script src="assets/settings.js?v=19"></script>
+<script src="assets/search.js?v=19"></script>
+<script src="assets/panel.js?v=19"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.style.display='inline-flex';if(!el.classList.contains('s-ic')){el.style.width='18px';el.style.height='18px';}});
@@ -111,6 +111,7 @@ async function renderPinned(){
       try{localStorage.setItem('wx2:'+c.lat+','+c.lon,JSON.stringify({t:Date.now(),raw}))}catch(_){}}
     if(token!==loadToken) return;
     const d=WX.merge(raw),cur=d.current;
+    document.body.dataset.cond=UI.condIcon(cur.weather_code,cur.is_day);document.body.classList.toggle('windy',(cur.wind_gusts_10m||0)>=40);
     const li=document.getElementById('liveIcon');li.className='live-icon cond-'+UI.condIcon(cur.weather_code,cur.is_day);li.innerHTML=UI.scene(UI.condIcon(cur.weather_code,cur.is_day))+UI.icon(UI.condIcon(cur.weather_code,cur.is_day));
     document.getElementById('liveTemp').innerHTML=fmt(WXS.temp(cur.temperature_2m))+'<sup>°</sup>';
     document.getElementById('liveCond').textContent=UI.condName(cur.weather_code)+' • احساس '+fmt(WXS.temp(cur.apparent_temperature))+'°';
