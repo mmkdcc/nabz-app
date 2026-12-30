@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=26">
+<link rel="stylesheet" href="assets/style.css?v=27">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -55,12 +55,51 @@
   </div>
 </div>
 
-<script src="assets/engine.js?v=26"></script>
-<script src="assets/ui.js?v=26"></script>
-<script src="assets/settings.js?v=26"></script>
-<script src="assets/assistant.js?v=26"></script>
-<script src="assets/search.js?v=26"></script>
-<script src="assets/panel.js?v=26"></script>
+
+<button type="button" id="marketFab" class="robot-fab market-fab" aria-label="باز کردن چت مشاور بازار" aria-haspopup="dialog">
+  <span class="fab-ic" data-ic="robot"></span><span class="fab-dot" aria-hidden="true"></span>
+</button>
+<div id="marketOverlay" class="chat-overlay" hidden>
+  <div class="chat-panel market-panel" role="dialog" aria-modal="true" aria-label="چت مشاور بازار">
+    <div class="as-head">
+      <div class="as-avatar mk-avatar" data-ic="robot"></div>
+      <div><div class="as-title">مشاور بازار</div>
+      <div class="as-status mk-status"><i></i>زنده‌ام، بپرس!</div></div>
+      <button type="button" class="as-clear" id="mkClear" aria-label="پاک کردن گفتگو">گفتگوی تازه</button>
+      <button type="button" class="chat-close" id="mkClose" aria-label="بستن چت">✕</button>
+    </div>
+    <div class="as-msgs" id="mkMsgs" aria-live="polite" aria-label="گفتگو با مشاور بازار"></div>
+    <div class="as-chips" id="mkChips" role="group" aria-label="سؤال‌های پیشنهادی بازار"></div>
+    <form class="as-form mk-form" id="mkForm"><input id="mkInput" type="text" enterkeyhint="send"
+      placeholder="بپرس… مثلاً: دلار ماه آینده چقدر می‌شه؟" aria-label="سؤال از مشاور بازار" autocomplete="off">
+      <button type="submit" class="as-send mk-send" aria-label="ارسال سؤال"><span data-ic="send"></span></button></form>
+  </div>
+</div>
+<script>
+/* ایجنت بازار تنبل‌لود می‌شود: فقط با اولین کلیک روی ربات زرد */
+(function(){
+  var fab=document.getElementById('marketFab'),loading=null;
+  function load(src){return new Promise(function(res,rej){
+    var el=document.createElement('script');el.src=src;el.onload=res;el.onerror=rej;
+    document.head.appendChild(el);});}
+  fab.addEventListener('click',function(){
+    if(window.MKT||loading)return;
+    fab.classList.add('mk-loading');
+    loading=load('assets/market-history.js?v=27')
+      .then(function(){return load('assets/market-model.js?v=27');})
+      .then(function(){return load('assets/market.js?v=27');})
+      .then(function(){fab.classList.remove('mk-loading');fab.click();})
+      .catch(function(){loading=null;fab.classList.remove('mk-loading');});
+  });
+})();
+</script>
+
+<script src="assets/engine.js?v=27"></script>
+<script src="assets/ui.js?v=27"></script>
+<script src="assets/settings.js?v=27"></script>
+<script src="assets/assistant.js?v=27"></script>
+<script src="assets/search.js?v=27"></script>
+<script src="assets/panel.js?v=27"></script>
 <script>
 'use strict';
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=UI.icon(el.dataset.ic);el.firstChild.style.width='100%';el.firstChild.style.height='100%';el.style.display='inline-flex';el.style.width='18px';el.style.height='18px';});
@@ -442,7 +481,7 @@ function loadSemantic(){
   if(window.WXSEM)return Promise.resolve();
   if(__semPromise)return __semPromise;
   const load=src=>new Promise(res=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=res;document.head.appendChild(sc);});
-  __semPromise=load('assets/semantic-model.js?v=26').then(()=>load('assets/semantic.js?v=26'));
+  __semPromise=load('assets/semantic-model.js?v=27').then(()=>load('assets/semantic.js?v=27'));
   return __semPromise;
 }
 function askAssistant(q){

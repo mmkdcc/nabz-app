@@ -23,5 +23,5 @@ ok(widget.includes('wd-icon cond-'),'widget per-condition');
 ok(css.includes('.tile .wx-drop')&&css.includes('.tile .wx-uv'),'detail tiles alive');
 ok(html.includes("pn(String(hr).padStart(2,'0'))+':۰۰</bdi>'"),'clock model kept');
 ok(fs.readFileSync('assets/panel.js','utf8').includes("UI.icon('gear')"),'gear kept');
-ok(sw.includes('weather-shell-v26')&&html.includes('style.css?v=26'),'cache v23');
+ok(sw.includes('weather-shell-v27')&&html.includes('style.css?v=27'),'cache v23');
 console.log(`live-site: ${pass} pass, ${fail} fail`);process.exit(fail?1:0);

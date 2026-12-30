@@ -1,0 +1,145 @@
+/* تست ایجنت بازار: فهم فارسی، فالوآپ، پیش‌بینی، مشاوره و سازگاری داده */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const root = path.join(__dirname, '..');
+
+/* مدل معنایی و تاریخچه را مثل مرورگر بارگذاری کن */
+global.window = global;
+eval(fs.readFileSync(path.join(root, 'assets/market-model.js'), 'utf8'));
+eval(fs.readFileSync(path.join(root, 'assets/market-history.js'), 'utf8'));
+const MKT = require(path.join(root, 'assets/market.js'));
+
+let passed = 0;
+function ok(cond, name) { assert.ok(cond, name); passed++; }
+
+/* داده ساختگیِ تست با قالب واقعی منبع‌ها (عدد زنده نیست، فقط برای تست منطق) */
+function fixture() {
+  const hist = global.MKT_HISTORY.series;
+  const last = id => hist[id].v[hist[id].v.length - 1];
+  const btc = [], eth = [];
+  for (let i = 0; i < 300; i++) {
+    btc.push([1700000000 + i * 86400, 0, 0, 0, 40000 * Math.pow(1.001, i), 1]);
+    eth.push([1700000000 + i * 86400, 0, 0, 0, 2000 * Math.pow(1.0012, i), 1]);
+  }
+  return MKT.buildData({
+    tgju: { ok: false, e: 'cors' },
+    nerkh: { ok: true, v: { date: '1405/10/09', time: '13:24',
+      rates: { dollar: last('dollar'), euro: last('euro'), gold: last('geram18'),
+        coin: last('sekee'), tether: last('tether'), mesghal: last('mesghal') },
+      change: { dollar: 0.8, gold: 0.2, coin: 0.6, tether: 0.1 },
+      ounce: last('ons') } },
+    fiat: { ok: true, v: { usd: { value: last('dollar') * 1.01, date: 1798565411 },
+      eur: { value: last('euro'), date: 1798565411 } } },
+    gold: { ok: true, v: { '18ayar': { value: last('geram18'), date: 1798599618 },
+      sekkeh: { value: last('sekee'), date: 1798599618 },
+      usd_xau: { value: String(last('ons')), date: 1798599618 },
+      bub_sekkeh: { value: 9000000, date: 1798599618 } } },
+    btc: { ok: true, v: btc }, eth: { ok: true, v: eth },
+    kraken: { ok: true, v: { result: { XXBTZUSD: { c: ['54000'] }, XETHZUSD: { c: ['2900'] } } } },
+    fng: { ok: true, v: { data: [{ value: '18', value_classification: 'Extreme Fear' }] } }
+  });
+}
+const data = fixture();
+
+/* موجودیت‌ها */
+ok(MKT.findAssets(MKT.norm('قیمت دلار و طلا چنده')).join() === 'dollar,geram18', 'assets dollar+gold');
+ok(MKT.findAssets(MKT.norm('سکه بهتره یا طلا')).includes('sekee'), 'coin asset');
+ok(MKT.findHorizon(MKT.norm('یک سال آینده')) === 365, 'horizon year');
+ok(MKT.findHorizon(MKT.norm('ماه بعد')) === 30, 'horizon month');
+ok(MKT.findAmount(MKT.norm('۲۰۰ میلیون دارم')) === 200e6, 'amount fa digits');
+ok(MKT.findAmount(MKT.norm('دو میلیارد')) === 2e9, 'amount words');
+ok(MKT.findRisk(MKT.norm('ریسک نمیخوام اصل پولم حفظ بشه')) === 'low', 'risk low');
+
+/* مدل معنایی */
+for (const [q, label] of [
+  ['دلار ماه آینده چقدر میشه', 'forecast'],
+  ['حباب سکه چقدره', 'bubble'],
+  ['چرا طلا بالا رفت', 'why'],
+  ['طلا بهتره یا سکه', 'compare'],
+  ['سلام خوبی', 'greeting'],
+]) {
+  const p = MKT.semPredict(q);
+  ok(p && p.label === label, 'semantic ' + q + ' -> ' + (p && p.label));
+}
+
+/* داده و چک متقابل */
+ok(data.live.dollar && data.live.geram18 && data.live.sekee && data.live.btc, 'live assets');
+ok(data.live.dollar.checks.length >= 1, 'cross check dollar');
+ok(data.derived.coinBubblePct != null, 'coin bubble derived');
+ok(data.derived.tetherPremiumPct != null, 'tether premium');
+ok(data.series.dollar.length >= 900, 'long history');
+ok(data.errors.includes('TGJU'), 'failed source reported');
+
+/* پیش‌بینی و بک‌تست */
+for (const h of [7, 30, 365]) {
+  const f = MKT.forecast(data.series.dollar, h);
+  ok(f.lo80 < f.median && f.median < f.hi80, 'forecast band ' + h);
+  ok(f.pUp >= 8 && f.pUp <= 92, 'forecast prob ' + h);
+  ok(f.confidence >= 35 && f.confidence <= 88, 'forecast conf ' + h);
+}
+const bt = MKT.backtest(data.series.dollar, 30);
+ok(bt && bt.samples > 10 && bt.coverage >= 0 && bt.coverage <= 1, 'backtest');
+ok(MKT.correlation(data.series.geram18, data.series.dollar) != null, 'correlation');
+
+/* گفتگو و فالوآپ چندمرحله‌ای */
+const brain = MKT.createBrain();
+let a = brain.ask(data, 'دلار الان چنده؟');
+ok(/دلار/.test(a) && /منبع/.test(a), 'price answer with source');
+a = brain.ask(data, 'ماه آینده چی؟');
+ok(/پیش‌بینی دلار/.test(a) && /ماه آینده/.test(a), 'followup horizon keeps asset');
+a = brain.ask(data, 'نه منظورم طلا بود');
+ok(/پیش‌بینی گرم ۱۸/.test(a), 'correction switches asset');
+a = brain.ask(data, 'یک سال آینده چقدر میشه؟');
+ok(/یک سال آینده/.test(a) && /بازه محتمل/.test(a) && /سطح ابطال/.test(a), 'year forecast');
+a = brain.ask(data, 'طلا بهتره یا سکه؟');
+ok(/مقایسه/.test(a) && /همبستگی/.test(a), 'compare');
+a = brain.ask(data, 'حباب سکه چقدره؟');
+ok(/حباب سکه/.test(a), 'bubble answer');
+a = brain.ask(data, 'چرا بیت کوین ریخت؟');
+ok(/ترس و طمع/.test(a), 'why crypto sentiment');
+a = brain.ask(data, 'دلار ماه قبل چقدر بود؟');
+ok(/تاریخچه دلار/.test(a) && /ماه قبل/.test(a), 'history answer');
+
+/* مشاور مالی: اول سؤال، بعد سبد شخصی */
+const brain2 = MKT.createBrain();
+a = brain2.ask(data, 'میخوام سرمایه گذاری کنم');
+ok(/چقدر پول/.test(a), 'advisor asks amount');
+a = brain2.ask(data, '۲۰۰ میلیون دارم، یک سال، ریسک متوسط');
+ok(/پیشنهاد سبد/.test(a) && /گرم ۱۸/.test(a) && /پله‌ای/.test(a), 'advisor portfolio');
+ok(/نه سود قطعی/.test(a), 'advisor disclaimer');
+a = brain2.ask(data, 'اگه ریسکم کم باشه چی؟');
+ok(/ریسک کم/.test(a), 'advisor risk followup');
+
+/* خرید/فروش و تبدیل و ناشناخته */
+a = MKT.createBrain().ask(data, 'الان سکه بخرم یا صبر کنم؟');
+ok(/حمایت/.test(a) && /حد ضرر|پله/.test(a), 'buy sell guidance');
+a = MKT.createBrain().ask(data, '۱۰۰ میلیون چند گرم طلا میشه؟');
+ok(/گرم طلای ۱۸/.test(a), 'convert');
+a = MKT.createBrain().ask(data, 'هوا چطوره؟');
+ok(/نفهمیدم|مثلاً بپرس/.test(a), 'unknown clarifies');
+
+/* جای دکمه زرد: دقیقاً بالای ربات آبی */
+const css = fs.readFileSync(path.join(root, 'assets/style.css'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'weather.html'), 'utf8');
+ok(/\.market-fab\{bottom:calc\(92px/.test(css), 'yellow fab above blue');
+ok(/#ffd94d|#f5b301/.test(css), 'yellow fab color');
+ok(html.indexOf('marketFab') > html.indexOf('robotFab'), 'market fab in page');
+ok(/market-history\.js\?v=27/.test(html) && /market\.js\?v=27/.test(html), 'lazy load market');
+const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+ok(sw.includes('weather-shell-v27'), 'sw v27');
+ok(!sw.includes('market.js'), 'market not precached (light)');
+
+
+/* رگرسیون: انس TGJU با کاما، مشاوره همراه ریسک، حمایت واقعی */
+const d2 = MKT.buildData({ tgju: { ok: true, v: { current: {
+  price_dollar_rl: { p: '2,928,000', dp: 0.7 }, ons: { p: '3,549.43', dp: 0.1 } } } },
+  nerkh: { ok: false }, fiat: { ok: false }, gold: { ok: false },
+  btc: { ok: false }, eth: { ok: false }, kraken: { ok: false }, fng: { ok: false } });
+ok(Math.abs(d2.live.ons.price - 3549.43) < 0.01, 'ons comma parse');
+a = MKT.createBrain().ask(data, '۲۰۰ میلیون دارم یک سال ریسک متوسط چیکار کنم؟');
+ok(/پیشنهاد سبد/.test(a), 'advice with risk word');
+a = MKT.createBrain().ask(data, 'دلار یک سال آینده چقدر میشه؟');
+ok(!/حمایت نزدیک: —/.test(a), 'support real number');
+console.log('market tests passed:', passed);

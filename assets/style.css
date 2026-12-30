@@ -713,3 +713,20 @@ section{margin-top:42px}
 @media (prefers-reduced-motion:reduce){.wx-rays{animation:none!important}}
 
 @keyframes ambStars{0%,100%{opacity:.55}50%{opacity:1}}
+
+/* ===== ایجنت بازار: ربات زرد دقیقاً بالای ربات آبی آب‌وهوا ===== */
+.market-fab{bottom:calc(92px + env(safe-area-inset-bottom));color:#5b4300;
+  background:linear-gradient(135deg,#ffd94d,#f5b301 55%,#e08a00);background-size:180% 180%;
+  box-shadow:0 10px 26px rgba(224,138,0,.45)}
+.market-fab::after{border-color:rgba(245,179,1,.5)}
+.market-fab .fab-dot{background:#19b36b}
+.market-fab.mk-loading{opacity:.65;pointer-events:none}
+.mk-avatar,.mk-mini{background:linear-gradient(135deg,#ffd94d,#f5b301 60%,#e08a00)!important;color:#5b4300}
+.mk-status i{background:#f5b301}
+.mk-msg.bot b,.mk-bot b{color:#b97a00}
+.mk-me{background:linear-gradient(135deg,#f5b301,#e08a00)!important;color:#3d2c00!important}
+.mk-chip:hover{border-color:#f5b301}
+.mk-send{background:linear-gradient(135deg,#ffd94d,#e08a00)!important;color:#5b4300!important;
+  box-shadow:0 8px 20px rgba(224,138,0,.4)}
+.mk-form input:focus{border-color:#f5b301!important;box-shadow:0 0 0 3px rgba(245,179,1,.25)}
+@media (prefers-reduced-motion:reduce){.market-fab,.market-fab::after{animation:none!important}}
