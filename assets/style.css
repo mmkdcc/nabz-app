@@ -652,46 +652,6 @@ section{margin-top:42px}
 .wd-pop{display:flex;align-items:center;justify-content:center;gap:2px}
 .wd-pop svg{width:11px;height:11px}
 
-/* پس‌زمینه زنده هماهنگ با وضعیت فعلی، در کل صفحه */
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55}
-.topbar,.wrap,main{position:relative;z-index:1}
-body[data-cond="rain"]::before,body[data-cond="drizzle"]::before,body[data-cond="thunder"]::before{
-  background:repeating-linear-gradient(102deg,transparent 0 52px,rgba(80,160,230,.16) 52px 53.5px,transparent 53.5px 104px);
-  background-size:120px 170px;animation:ambRain .75s linear infinite}
-body[data-cond="drizzle"]::before{opacity:.32;animation-duration:1.2s}
-@keyframes ambRain{to{background-position:-36px 170px}}
-body[data-cond="thunder"]::before{animation:ambRain .6s linear infinite,ambFlash 4.5s ease-in-out infinite}
-@keyframes ambFlash{0%,88%,100%{filter:brightness(1)}91%{filter:brightness(2.4)}94%{filter:brightness(1.1)}97%{filter:brightness(2)}}
-body[data-cond="snow"]::before{
-  background:radial-gradient(circle,rgba(210,238,255,.85) 1.6px,transparent 2.4px),
-             radial-gradient(circle,rgba(210,238,255,.55) 1.2px,transparent 2px);
-  background-size:130px 150px,90px 110px;animation:ambSnow 7s linear infinite}
-@keyframes ambSnow{to{background-position:-26px 150px,18px 110px}}
-body[data-cond="sun"]::before,body[data-cond="cloudSun"]::before{
-  background:radial-gradient(560px 380px at 82% -6%,rgba(245,176,65,.34),transparent 65%),
-             radial-gradient(420px 300px at 12% 8%,rgba(245,205,110,.18),transparent 65%);
-  animation:ambSun 5s ease-in-out infinite}
-@keyframes ambSun{0%,100%{opacity:.42;transform:scale(1)}50%{opacity:.68;transform:scale(1.045)}}
-body[data-cond="moon"]::before,body[data-cond="cloudMoon"]::before{
-  background:radial-gradient(circle,rgba(220,235,255,.9) 1.1px,transparent 1.8px),
-             radial-gradient(circle,rgba(190,215,255,.6) 1px,transparent 1.6px),
-             radial-gradient(460px 320px at 85% -4%,rgba(150,180,240,.22),transparent 65%);
-  background-size:150px 150px,105px 105px,100% 100%;animation:ambStars 3.6s ease-in-out infinite}
-@keyframes ambStars{0%,100%{opacity:.34}50%{opacity:.62}}
-body[data-cond="cloud"]::before{
-  background:radial-gradient(420px 150px at 18% 6%,rgba(150,175,205,.24),transparent 70%),
-             radial-gradient(520px 180px at 84% 14%,rgba(150,175,205,.2),transparent 70%),
-             radial-gradient(380px 140px at 55% 88%,rgba(150,175,205,.15),transparent 70%);
-  background-size:140% 100%;animation:ambCloud 11s ease-in-out infinite alternate}
-@keyframes ambCloud{from{background-position:0 0}to{background-position:60px 0}}
-body[data-cond="fog"]::before{
-  background:repeating-linear-gradient(180deg,transparent 0 64px,rgba(185,205,225,.17) 64px 92px,transparent 92px 150px);
-  background-size:160% 150px;animation:ambFog 9s ease-in-out infinite alternate}
-@keyframes ambFog{from{background-position:0 0;opacity:.38}to{background-position:70px 0;opacity:.6}}
-body.windy::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.4;
-  background:repeating-linear-gradient(178deg,transparent 0 88px,rgba(140,205,235,.2) 88px 89.5px,transparent 89.5px 176px);
-  background-size:340px 176px;animation:ambWind 1.6s linear infinite}
-@keyframes ambWind{to{background-position:-340px 0}}
 
 /* آیکون‌های کوچک هم زنده‌اند، نه فقط هاور */
 .h-icon .wx-drops,.d-icon .wx-drops,.ah-i .wx-drops{animation:wxRain 1.05s ease-in infinite}
@@ -703,58 +663,6 @@ body.windy::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:non
 .h-icon .wx-cloud,.h-icon .wx-cloudSun,.h-icon .wx-cloudMoon,.h-icon .wx-fog,
 .d-icon .wx-cloud,.d-icon .wx-cloudSun,.d-icon .wx-cloudMoon,.d-icon .wx-fog,
 .ah-i .wx-cloud,.ah-i .wx-cloudSun,.ah-i .wx-cloudMoon,.ah-i .wx-fog{animation:wxDrift 4.6s ease-in-out infinite}
-
-/* ذرات هر ساعت/روز، متناسب با وضعیت همان بخش */
-.h-icon,.d-icon,.ah-i,.wd-icon{position:relative}
-.h-icon svg,.d-icon svg,.ah-i svg,.wd-icon svg{position:relative;z-index:1}
-.hour,.as-hour{position:relative;overflow:hidden}
-.hour::before,.as-hour::before,.mh::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0}
-.hour.cond-rain::before,.hour.cond-drizzle::before,.hour.cond-thunder::before,
-.as-hour.cond-rain::before,.as-hour.cond-drizzle::before,.as-hour.cond-thunder::before,
-.mh.cond-rain::before,.mh.cond-drizzle::before,.mh.cond-thunder::before{opacity:1;
-  background:repeating-linear-gradient(102deg,transparent 0 13px,rgba(90,170,240,.34) 13px 14px,transparent 14px 27px);
-  background-size:34px 52px;animation:cardRain .8s linear infinite}
-.hour.cond-drizzle::before,.as-hour.cond-drizzle::before,.mh.cond-drizzle::before{opacity:.55;animation-duration:1.25s}
-@keyframes cardRain{to{background-position:-11px 52px}}
-.hour.cond-snow::before,.as-hour.cond-snow::before,.mh.cond-snow::before{opacity:1;
-  background:radial-gradient(circle,rgba(220,242,255,.95) 1.5px,transparent 2.2px),
-             radial-gradient(circle,rgba(220,242,255,.6) 1.1px,transparent 1.8px);
-  background-size:30px 42px,22px 34px;animation:cardSnow 3.4s linear infinite}
-@keyframes cardSnow{to{background-position:-7px 42px,6px 34px}}
-.hour.cond-sun::before,.hour.cond-cloudSun::before,.as-hour.cond-sun::before,.as-hour.cond-cloudSun::before,
-.mh.cond-sun::before,.mh.cond-cloudSun::before{opacity:1;
-  background:radial-gradient(46px 38px at 50% 34%,rgba(245,176,65,.42),transparent 70%);
-  animation:ambSun 3.8s ease-in-out infinite}
-.hour.cond-moon::before,.hour.cond-cloudMoon::before,.as-hour.cond-moon::before,.as-hour.cond-cloudMoon::before,
-.mh.cond-moon::before,.mh.cond-cloudMoon::before{opacity:1;
-  background:radial-gradient(circle,rgba(220,235,255,.95) 1px,transparent 1.6px),
-             radial-gradient(44px 36px at 50% 32%,rgba(150,180,240,.3),transparent 70%);
-  background-size:26px 30px,100% 100%;animation:ambStars 3.2s ease-in-out infinite}
-.hour.cond-cloud::before,.as-hour.cond-cloud::before,.mh.cond-cloud::before{opacity:1;
-  background:radial-gradient(38px 18px at 30% 30%,rgba(160,185,215,.34),transparent 72%),
-             radial-gradient(34px 16px at 74% 44%,rgba(160,185,215,.26),transparent 72%);
-  animation:ambCloud 5.5s ease-in-out infinite alternate}
-.hour.cond-fog::before,.as-hour.cond-fog::before,.mh.cond-fog::before{opacity:1;
-  background:repeating-linear-gradient(180deg,transparent 0 15px,rgba(190,210,230,.3) 15px 21px,transparent 21px 34px);
-  background-size:130% 34px;animation:ambFog 4.5s ease-in-out infinite alternate}
-.hour.cond-thunder::before,.as-hour.cond-thunder::before,.mh.cond-thunder::before{
-  animation:cardRain .65s linear infinite,ambFlash 3.8s ease-in-out infinite}
-.day{position:relative}
-.day.cond-rain .d-icon::after,.day.cond-drizzle .d-icon::after,.day.cond-thunder .d-icon::after,
-.day.cond-snow .d-icon::after,.day.cond-sun .d-icon::after,.day.cond-cloudSun .d-icon::after,
-.day.cond-moon .d-icon::after,.day.cond-cloudMoon .d-icon::after,.day.cond-cloud .d-icon::after,
-.day.cond-fog .d-icon::after{content:"";position:absolute;inset:-9px -13px;pointer-events:none;border-radius:50%}
-.day.cond-rain .d-icon::after,.day.cond-drizzle .d-icon::after,.day.cond-thunder .d-icon::after{
-  background:repeating-linear-gradient(102deg,transparent 0 9px,rgba(90,170,240,.4) 9px 10px,transparent 10px 19px);
-  background-size:24px 38px;animation:cardRain .8s linear infinite}
-.day.cond-snow .d-icon::after{background:radial-gradient(circle,rgba(220,242,255,.95) 1.4px,transparent 2px);
-  background-size:18px 26px;animation:cardSnow 3.2s linear infinite}
-.day.cond-sun .d-icon::after,.day.cond-cloudSun .d-icon::after{
-  background:radial-gradient(circle,rgba(245,176,65,.48),transparent 68%);animation:ambSun 3.6s ease-in-out infinite}
-.day.cond-moon .d-icon::after,.day.cond-cloudMoon .d-icon::after{
-  background:radial-gradient(circle,rgba(150,180,240,.4),transparent 68%);animation:ambStars 3.4s ease-in-out infinite}
-.day.cond-cloud .d-icon::after,.day.cond-fog .d-icon::after{
-  background:radial-gradient(ellipse,rgba(160,185,215,.36),transparent 70%);animation:ambCloud 5s ease-in-out infinite alternate}
 
 /* جزئیات، نمودار و نوارها زنده */
 .tile .wx-drop{animation:wxBob 2.6s ease-in-out infinite}
@@ -787,8 +695,6 @@ body.windy::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:non
 .nowcast .wx-drops{animation:wxRain 1s ease-in infinite}
 .nowcast .wx-flakes{animation:wxSnow 2.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){
-  body::before,body.windy::after{display:none}
-  .hour::before,.as-hour::before,.mh::before,.day .d-icon::after{display:none}
   .h-icon .wx-ic,.d-icon .wx-ic,.ah-i .wx-ic,.tile .wx-ic,.compass svg,
   .temp-line,.chart-dot,.precip-chart .pc i,.nc-bars i{animation:none!important}
   .temp-line{stroke-dashoffset:0}
@@ -802,11 +708,6 @@ body.windy::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:non
 .wx-cloudSun .wx-rays,.wx-cloudMoon .wx-rays{animation-duration:30s}
 .scene-sleet i{width:2px;height:13px;border-radius:99px;background:linear-gradient(transparent,var(--rain));
   animation:wxFall .85s linear infinite;animation-delay:calc(var(--i)*-.11s)}
-.hour.cond-sleet::before,.as-hour.cond-sleet::before,.mh.cond-sleet::before{opacity:1;
-  background:repeating-linear-gradient(102deg,transparent 0 13px,rgba(90,170,240,.34) 13px 14px,transparent 14px 27px),
-             radial-gradient(circle,rgba(220,242,255,.9) 1.4px,transparent 2.1px);
-  background-size:34px 52px,26px 38px;animation:cardRain .8s linear infinite,cardSnow 3.4s linear infinite}
-.day.cond-sleet .d-icon::after{content:"";position:absolute;inset:-9px -13px;pointer-events:none;border-radius:50%;
-  background:repeating-linear-gradient(102deg,transparent 0 9px,rgba(90,170,240,.4) 9px 10px,transparent 10px 19px);
-  background-size:24px 38px;animation:cardRain .8s linear infinite}
 @media (prefers-reduced-motion:reduce){.wx-rays{animation:none!important}}
+
+@keyframes ambStars{0%,100%{opacity:.55}50%{opacity:1}}
