@@ -126,9 +126,9 @@ const html = fs.readFileSync(path.join(root, 'weather.html'), 'utf8');
 ok(/\.market-fab\{bottom:calc\(92px/.test(css), 'yellow fab above blue');
 ok(/#ffd94d|#f5b301/.test(css), 'yellow fab color');
 ok(html.indexOf('marketFab') > html.indexOf('robotFab'), 'market fab in page');
-ok(/market-history\.js\?v=29/.test(html) && /market\.js\?v=29/.test(html), 'lazy load market');
+ok(/market-history\.js\?v=30/.test(html) && /market\.js\?v=30/.test(html), 'lazy load market');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-ok(sw.includes('weather-shell-v29'), 'sw v27');
+ok(sw.includes('weather-shell-v30'), 'sw v27');
 ok(!sw.includes('market.js'), 'market not precached (light)');
 
 
@@ -217,5 +217,24 @@ ok(/دلار دیجیتال/.test(a), 'tether-dollar same underlying');
   ok(/خلاصه بازار/.test(card) && /دلار/.test(card) && plain(card).length < 320,
     'summary card compact');
   ok(MKT.summaryCard(down) === '', 'summary card empty without live data');
+}
+/* توضیح عامیانه «یعنی چی؟» زیر هر جواب + کیبورد با باز شدن چت بالا نمی‌آید (v30) */
+{
+  for (const q of ['بازار الان چطوره؟', 'دلار ماه آینده چقدر می‌شه؟',
+      'طلا بهتره یا سکه؟', '۲۰۰ میلیون دارم یک سال ریسک متوسط',
+      'حباب سکه چقدره؟', 'الان سکه بخرم یا صبر کنم؟', 'چرا طلا بالا رفت؟',
+      'دلار ماه قبل چقدر بود؟', '۱۰۰ میلیون چند گرم طلا میشه؟']) {
+    a = MKT.createBrain().ask(data, q);
+    ok(/یعنی چی؟/.test(a), 'plain explain: ' + q);
+  }
+  a = MKT.createBrain().ask(data, 'سلام');
+  ok(!/یعنی چی؟/.test(a), 'no plain explain on greeting');
+  a = MKT.createBrain().ask(data, 'میخوام سرمایه گذاری کنم');
+  ok(!/یعنی چی؟/.test(a), 'no plain explain when asking amount');
+  ok(/یعنی چی؟/.test(MKT.summaryCard(data)), 'summary card plain explain');
+  const msrc = fs.readFileSync(path.join(root, 'assets/market.js'), 'utf8');
+  ok(!/input\.focus\(\)/.test(msrc), 'market chat no autofocus keyboard');
+  ok(!/getElementById\('asInput'\)\.focus/.test(html),
+    'weather chat no autofocus keyboard');
 }
 console.log('market tests passed:', passed);

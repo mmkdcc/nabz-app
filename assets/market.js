@@ -635,7 +635,7 @@
         esc(data.fng.label) + ')؛ ' +
         (data.fng.value < 25 ? 'ترس شدید معمولاً یعنی فروش هیجانی و گاهی فرصت خلاف جهت.'
           : data.fng.value > 75 ? 'طمع شدید یعنی احتیاط بیشتر.'
-          : 'سنتیمنت در محدوده میانی است.');
+          : 'حال‌وهوای بازار نه خیلی ترسیده‌ست نه خیلی حریص.');
       var corr = correlation(data.series.btc || [], data.series.eth || []);
       if (corr != null) s += '<br>همبستگی بیت‌کوین و اتریوم ' + fa(corr, 2) + ' هست.';
     }
@@ -643,8 +643,8 @@
       s += '<br>پرمیوم تتر ' + faPct(data.derived.tetherPremiumPct, 2) + '؛ ' +
         (data.derived.tetherPremiumPct > 1 ? 'یعنی تقاضای پناهگاه تتری بالاست.'
           : data.derived.tetherPremiumPct < -1 ? 'یعنی خروج از ریل کریپتو دیده می‌شه.'
-          : 'یعنی بازار تتر و دلار تقریباً هم‌قیمت‌اند.');
-    return s + '<br><small>خبر سیاسی می‌تونه روند رو یک‌شبه عوض کنه.</small>';
+          : 'یعنی تتر و دلار تقریباً یه قیمت دارن.');
+    return s + '<br><small>یه خبر سیاسی می‌تونه همه‌چی رو یه‌شبه عوض کنه.</small>';
   }
 
   function answerHistory(data, id) {
@@ -688,7 +688,53 @@
       }).join('<br>');
     if (data.derived.coinBubblePct != null && data.derived.coinBubblePct > 10)
       s += '<br>⚠️ حباب سکه ' + fa(data.derived.coinBubblePct, 1) + '٪ بالاست';
+    s += plainExplain(data, 'price', 'dollar', {});
     return s;
+  }
+
+  /* توضیح عامیانه زیر هر جواب: غیرحرفه‌ای هم بفهمد چه خبر است */
+  function plainExplain(data, intent, main, ctx) {
+    var name = ASSETS[main] ? ASSETS[main].fa : 'بازار';
+    var a = assetAnalysis(data, main);
+    var t = '';
+    if (intent === 'price' || intent === 'default') {
+      var mood = marketMood(data);
+      t = mood.indexOf('صعودی') >= 0
+        ? 'بازار رو به بالاست؛ اگه می‌خری پله‌ای بخر، نه یکجا و با عجله.'
+        : mood.indexOf('نزولی') >= 0
+        ? 'بازار رو به پایینه؛ برای خرید عجله نکن، شاید ارزون‌تر هم بشه.'
+        : 'بازار فعلاً آرومه و جهت مشخصی نداره؛ عجله‌ای برای خرید یکجا نیست.';
+    } else if (intent === 'forecast' && data.series[main]) {
+      var f = forecast(data.series[main], ctx.horizon || 30);
+      t = 'محتمل‌ترین حالت ' + name + ' حدود ' + fa(f.median) + ' ' + ASSETS[main].unit +
+        'ه، ولی می‌تونه بین ' + fa(f.lo80) + ' تا ' + fa(f.hi80) +
+        ' بچرخه. قطعی نیست، فقط برآورده.';
+    } else if (intent === 'compare') {
+      t = 'اونی که بازدهش بیشتره معمولاً بالا و پایینش هم بیشتره؛ ' +
+        'اگه دلت آروم‌تر می‌خواد، کم‌نوسان‌تر رو انتخاب کن یا هر دو رو قاطی کن.';
+    } else if (intent === 'advice' || intent === 'portfolio') {
+      t = 'همه پولت رو یه جا نذار؛ پخشش کن و پله‌ای بخر تا اگه بازار برگشت، کمتر ضرر کنی.';
+    } else if (intent === 'buysell') {
+      t = 'حمایت یعنی کفی که قیمت معمولاً ازش برمی‌گرده و مقاومت سقفیه که رد کردنش سخته؛ ' +
+        'نزدیک سقف، خرید پرریسک‌تره.';
+    } else if (intent === 'bubble') {
+      var b = data.derived.coinBubblePct;
+      t = b != null && b > 10
+        ? 'حباب یعنی سکه گرون‌تر از طلای داخلشه؛ الان خریدش یعنی پول اضافه برای هیجان می‌دی.'
+        : 'حباب یعنی سکه چقدر گرون‌تر از طلای داخلشه؛ الان این اضافه‌قیمت کمه و سکه قیمت عجیبی نداره.';
+    } else if (intent === 'why' && a) {
+      t = a.trend === 'صعودی' ? name + ' داره می‌ره بالا؛ ولی بالا رفتن همیشگی نیست، با احتیاط بخر.'
+        : a.trend === 'نزولی' ? name + ' داره میاد پایین؛ صبر کردن فعلاً امن‌تره.'
+        : name + ' فعلاً نه بالا می‌ره نه پایین؛ منتظر جهت مشخص موندن منطقیه.';
+    } else if (intent === 'history' && a) {
+      t = 'یعنی نسبت به ماه قبل ' + (a.c30 >= 0 ? 'گرون‌تر' : 'ارزون‌تر') +
+        ' شده؛ گذشته رو ببین ولی فقط با گذشته تصمیم نگیر.';
+    } else if (intent === 'risk' && a) {
+      t = 'نوسان یعنی قیمت چقدر بالا و پایین می‌پره؛ هرچی بیشتر، سود و ضرر هر دو تندترن.';
+    } else if (intent === 'convert') {
+      t = 'با قیمت همین الان حساب کردم؛ موقع خرید، قیمت لحظه‌ای رو دوباره چک کن.';
+    }
+    return t ? '<br><small>💬 یعنی چی؟ ' + t + '</small>' : '';
   }
 
   /* ---------- مغز گفتگو: نیت + زمینه + فالوآپ ---------- */
@@ -817,8 +863,8 @@
             parts.push('🫧 حباب سکه امامی: <b>' + fa(data.derived.coinBubblePct, 1) + '٪</b>' +
               (data.derived.coinIntrinsic ? ' · ارزش ذاتی حدود ' + fa(data.derived.coinIntrinsic) + ' تومان' : '') +
               '<br>' + (data.derived.coinBubblePct > 10
-                ? 'بالای ۱۰٪ یعنی هیجان خرده‌فروشی؛ خرید سکه الان پرریسک‌تر از گرم ۱۸ است.'
-                : 'زیر ۱۰٪ در محدوده طبیعی بازار ایران است.'));
+                ? 'بالای ۱۰٪ یعنی مردم هیجانی خریدن؛ الان گرم ۱۸ امن‌تر از سکه‌ست.'
+                : 'زیر ۱۰٪ یعنی اضافه‌قیمت سکه کمه و عجیب نیست.'));
           if (data.derived.geramPremiumPct != null)
             parts.push('گرم ۱۸ نسبت به ارزش ذاتی انس و دلار: <b>' + faPct(data.derived.geramPremiumPct, 2) + '</b>');
           if (data.derived.tetherPremiumPct != null)
@@ -853,6 +899,11 @@
         }
         default: out = answerOverview(data);
       }
+      /* زیر هر جواب واقعی، توضیح عامیانه؛ نه برای سلام و سؤالِ پرسیدن مبلغ */
+      if (['price', 'forecast', 'compare', 'advice', 'portfolio', 'buysell',
+           'bubble', 'why', 'history', 'risk', 'convert'].indexOf(intent) >= 0 &&
+          !/چقدر پول|داده.*ندارم|کافی ندارم|در دسترس نیست|کامل نیست/.test(out))
+        out += plainExplain(data, intent, main, ctx);
       if (intent !== 'greeting' && intent !== 'thanks' && intent !== 'unknown')
         ctx.intent = intent;
       if (out === ctx.lastAnswer && intent === 'forecast')
@@ -938,7 +989,7 @@
           if (card) addMsg(card, false);
         }).catch(function () {});
       }
-      setTimeout(function () { input.focus(); }, 250);
+      /* فوکوس خودکار نیست: کیبورد گوشی با باز شدن چت بالا نمی‌آید */
     }
     function close() {
       ov.classList.remove('show');

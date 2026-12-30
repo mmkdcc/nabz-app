@@ -22,7 +22,7 @@ ok(w.includes('id="heroDate"') && w.includes('id="heroClock"'), 'date beside clo
 const css = fs.readFileSync(__dirname + '/../assets/style.css', 'utf8');
 ok(/\.hero-date\{[^}]*flex-wrap:wrap/.test(css), 'hero date wraps on mobile');
 const sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
-ok(sw.includes('weather-shell-v29'), 'cache bumped v26');
+ok(sw.includes('weather-shell-v30'), 'cache bumped v26');
 
 console.log((n - fail) + '/' + n + ' shamsi tests passed');
 process.exit(fail ? 1 : 0);
