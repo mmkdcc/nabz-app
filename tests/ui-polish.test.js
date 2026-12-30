@@ -29,6 +29,6 @@ ok(!html.includes("localStorage.getItem('wx-chat'"),'chat not restored');
 ok(html.includes("localStorage.removeItem('wx-chat')")&&html.includes('window.__asChat=[]'),'chat starts fresh, old wiped');
 ok(html.includes('history:window.__asChat.slice(0,-1)'),'follow-ups still work in-session');
 /* کش */
-ok(sw.includes('weather-shell-v18'),'cache v18');
-ok(html.includes('assets/style.css?v=18'),'assets v18');
+ok(sw.includes('weather-shell-v19'),'cache v19');
+ok(html.includes('assets/style.css?v=19'),'assets v19');
 console.log(`ui-polish: ${pass} pass, ${fail} fail`);process.exit(fail?1:0);
