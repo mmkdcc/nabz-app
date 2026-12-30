@@ -117,6 +117,15 @@
     for (var i = 0; i < n; i++) out += '<i style="--i:' + i + '"></i>';
     return '<span class="wx-scene scene-' + cond + '" aria-hidden="true">' + out + '</span>';
   }
+  /* تاریخ شمسی از تاریخ محلی شهر (YYYY-MM-DD)؛ ظهر UTC تا منطقه زمانی جابه‌جاش نکند */
+  function shamsiLabel(isoDate) {
+    var d = new Date(String(isoDate).slice(0, 10) + 'T12:00:00Z');
+    if (isNaN(d)) return '';
+    try {
+      return new Intl.DateTimeFormat('fa-IR-u-ca-persian',
+        { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
+    } catch (e) { return ''; }
+  }
   global.UI = { precipKind: precipKind, scene: scene, icon: icon, condName: condName, condIcon: condIcon, pn: pn, fmt: fmt,
-    esc: esc, dirName: dirName, uvLabel: uvLabel, aqiLabel: aqiLabel, confLabel: confLabel };
+    esc: esc, dirName: dirName, uvLabel: uvLabel, aqiLabel: aqiLabel, confLabel: confLabel, shamsiLabel: shamsiLabel };
 })(typeof window !== 'undefined' ? window : globalThis);

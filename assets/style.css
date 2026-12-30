@@ -61,7 +61,7 @@ button{font-family:inherit;cursor:pointer}
 .hero{padding:44px 0 8px;text-align:center;animation:rise .6s cubic-bezier(.22,1,.36,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .hero-city{font-size:1.05rem;font-weight:700;color:var(--text)}
-.hero-date{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 14px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:.92rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.hero-date{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;max-width:100%;text-align:center;margin-top:8px;padding:5px 14px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:.92rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .hero-date .hero-time{font-weight:800;color:var(--accent);letter-spacing:.2px}
 .hero-main{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0 2px}
 .hero-icon{width:84px;height:84px;color:var(--accent);flex-shrink:0}
