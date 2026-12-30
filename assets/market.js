@@ -22,15 +22,15 @@
   }
 
   var ASSETS = {
-    dollar:  { fa: 'دلار', unit: 'تومان', keys: ['دلار', 'dollar', 'usd', 'باک'] },
+    dollar:  { fa: 'دلار', unit: 'تومان', keys: ['دلار', 'دللار', 'dollar', 'usd'] },
     euro:    { fa: 'یورو', unit: 'تومان', keys: ['یورو', 'euro'] },
-    geram18: { fa: 'گرم ۱۸', unit: 'تومان', keys: ['گرم 18', 'گرم ۱۸', 'طلای 18', 'طلای ۱۸', 'طلا', 'gold'] },
-    sekee:   { fa: 'سکه امامی', unit: 'تومان', keys: ['سکه امامی', 'سکه', 'تمام سکه'] },
+    geram18: { fa: 'گرم ۱۸', unit: 'تومان', keys: ['گرم 18', 'گرم ۱۸', 'طلای 18', 'طلای ۱۸', 'طلا', 'طللا', 'gold'] },
+    sekee:   { fa: 'سکه امامی', unit: 'تومان', keys: ['سکه امامی', 'سکه', 'تمام سکه', 'نیم سکه', 'ربع سکه'] },
     tether:  { fa: 'تتر', unit: 'تومان', keys: ['تتر', 'tether', 'usdt'] },
     mesghal: { fa: 'مثقال', unit: 'تومان', keys: ['مثقال', 'آبشده', 'ابشده'] },
     ons:     { fa: 'انس جهانی', unit: 'دلار', keys: ['انس', 'اونس', 'ounce'] },
-    btc:     { fa: 'بیت‌کوین', unit: 'دلار', keys: ['بیت کوین', 'بیتکوین', 'btc', 'bitcoin'] },
-    eth:     { fa: 'اتریوم', unit: 'دلار', keys: ['اتریوم', 'eth', 'ethereum'] }
+    btc:     { fa: 'بیت‌کوین', unit: 'دلار', keys: ['بیت کوین', 'بیتکوین', 'بیت کویین', 'بیتکویین', 'btc', 'bitcoin'] },
+    eth:     { fa: 'اتریوم', unit: 'دلار', keys: ['اتریوم', 'اتریوم', 'eth', 'ethereum'] }
   };
   var ASSET_ORDER = ['dollar', 'tether', 'geram18', 'sekee', 'mesghal', 'ons', 'btc', 'eth', 'euro'];
 
@@ -49,13 +49,13 @@
   }
 
   function findHorizon(s) {
-    if (/یک سال|1 سال|سال آینده|سال اینده|12 ماه|۱۲ ماه|تا سال بعد|یکسال/.test(s)) return 365;
+    if (/یک سال|یه سال|1 سال|سال آینده|سال اینده|سال دیگه|سال دیگر|12 ماه|۱۲ ماه|تا سال بعد|یکسال|تا آخر سال|تا اخر سال/.test(s)) return 365;
     if (/شش ماه|6 ماه|۶ ماه|نیم سال/.test(s)) return 180;
     if (/سه ماه|3 ماه|۳ ماه/.test(s)) return 90;
     if (/دو ماه|2 ماه|۲ ماه/.test(s)) return 60;
-    if (/ماه آینده|ماه اینده|ماه بعد|یک ماه|1 ماه|تا آخر ماه|تا اخر ماه|30 روز|۳0 روز/.test(s)) return 30;
+    if (/ماه آینده|ماه اینده|ماه بعد|ماه دیگه|یک ماه|یه ماه|1 ماه|تا آخر ماه|تا اخر ماه|30 روز|۳0 روز/.test(s)) return 30;
     if (/دو هفته|2 هفته/.test(s)) return 14;
-    if (/هفته آینده|هفته اینده|هفته بعد|یک هفته|7 روز|۷ روز/.test(s)) return 7;
+    if (/هفته آینده|هفته اینده|هفته بعد|هفته دیگه|یک هفته|یه هفته|7 روز|۷ روز/.test(s)) return 7;
     if (/فردا/.test(s)) return 1;
     return null;
   }
@@ -76,7 +76,7 @@
     Object.keys(WORD_NUM).forEach(function (w) {
       if (new RegExp('(^| )' + w + '( |$)').test(s)) word = WORD_NUM[w];
     });
-    var mult = /میلیارد/.test(s) ? 1e9 : /میلیون/.test(s) ? 1e6 : /هزار/.test(s) ? 1e3 : 1;
+    var mult = /میلیارد|ملیارد/.test(s) ? 1e9 : /میلیون|ملیون|میلییون/.test(s) ? 1e6 : /هزار/.test(s) ? 1e3 : 1;
     if (m && mult > 1) return parseFloat(m[1].replace(/,/g, '')) * mult;
     if (word != null && mult > 1) return word * mult;
     if (m && parseFloat(m[1].replace(/,/g, '')) >= 1000000)
@@ -84,7 +84,7 @@
     return null;
   }
   function findRisk(s) {
-    if (/کم ریسک|ریسک[^ ]* کم|محافظه|امن|بدون ریسک|ریسک نمی|نمی خواهم ضرر|اصل پول/.test(s)) return 'low';
+    if (/کم ریسک|ریسک[^ ]* کم|محافظه|امن|بدون ریسک|ریسک نمی|ضرر نکن|نمی خواهم ضرر|اصل پول|حفظ اصل|خرید خونه|خرید خانه|پول لازم دارم/.test(s)) return 'low';
     if (/پرریسک|ریسک بالا|ریسک[^ ]* زیاد|جسور|نوسان مهم نیست|سود زیاد/.test(s)) return 'high';
     if (/متوسط|متعادل/.test(s)) return 'mid';
     return null;
@@ -177,9 +177,13 @@
     return out;
   }
   function correlation(a, b) {
-    var n = Math.min(a.length, b.length);
+    /* تقویم سری‌ها یکی نیست؛ بازده هفتگی همبستگی را قابل‌اتکا می‌کند */
+    var step = 7;
+    var sa = a.filter(function (_, i) { return i % step === 0; });
+    var sb = b.filter(function (_, i) { return i % step === 0; });
+    var n = Math.min(sa.length, sb.length);
     if (n < 20) return null;
-    var x = logReturns(a.slice(-n)), y = logReturns(b.slice(-n));
+    var x = logReturns(sa.slice(-n)), y = logReturns(sb.slice(-n));
     var m = Math.min(x.length, y.length);
     x = x.slice(-m); y = y.slice(-m);
     var mx = mean(x), my = mean(y), num = 0, dx = 0, dy = 0;
@@ -225,26 +229,34 @@
 
   function forecast(v, horizon) {
     var price = v[v.length - 1];
-    var rets = logReturns(v.slice(-365));
-    var driftRaw = mean(rets), vol = stdev(rets);
+    var rets = logReturns(v.slice(-365)).map(function (r) {
+      return Math.max(-0.06, Math.min(0.06, r)); });
+    var driftRaw = mean(rets);
+    var vol = Math.max(0.004, Math.min(0.035, stdev(rets)));
     /* رانش را محافظه‌کارانه مهار کن؛ روند گذشته تا ابد ادامه ندارد */
     var trend = trendLabel(v);
     var trendBoost = { 'صعودی': 0.35, 'متمایل به صعود': 0.2, 'در حال برگشت': 0.15,
       'خنثی': 0, 'در حال تضعیف': -0.15, 'متمایل به نزول': -0.2, 'نزولی': -0.35 }[trend] || 0;
     var r = rsi(v);
     var rsiAdj = r == null ? 0 : r >= 70 ? -0.25 : r <= 30 ? 0.25 : (r - 50) / 200;
-    var drift = driftRaw * 0.35 + trendBoost * vol * 0.08 + rsiAdj * vol * 0.08;
     var bt = backtest(v, Math.min(horizon, 90));
-    var calib = bt ? bt.calib : 1.15;
-    var sd = vol * Math.sqrt(horizon) * calib;
-    var totalDrift = Math.max(-0.65, Math.min(0.65, drift * horizon));
+    var calib = bt && bt.samples >= 8 ? bt.calib : 1.15;
+    var sd = Math.min(0.65, vol * Math.sqrt(horizon) * calib);
+    /* تعدیل روند/RSI اثر کل محدود دارد، نه روزانه تا یک سال */
+    var adjScale = Math.min(1, horizon / 90);
+    var totalDrift = Math.max(-0.55, Math.min(0.55,
+      Math.max(-0.0015, Math.min(0.0015, driftRaw)) * 0.35 * horizon +
+      trendBoost * 0.12 * adjScale + rsiAdj * 0.1 * adjScale));
     var mu = Math.log(price) + totalDrift;
     var z = function (q) { return Math.exp(mu + q * sd); };
     var pUp = 0.5 * (1 + erf((mu - Math.log(price)) / (sd * Math.SQRT2 || 1)));
-    var recent = v.slice(-30);
-    var conf = Math.round(Math.max(35, Math.min(88,
+    var recent = v.slice(-Math.min(180, Math.max(30, horizon)));
+    var confCap = horizon <= 7 ? 85 : horizon <= 30 ? 80 : horizon <= 90 ? 72
+      : horizon <= 180 ? 65 : 58;
+    var conf = Math.round(Math.max(35, Math.min(confCap,
       62 + Math.min(14, v.length / 60) - Math.min(18, sd * 45) +
-      (bt && bt.coverage > 0.65 && bt.coverage < 0.95 ? 8 : 0))));
+      (bt && bt.samples >= 8 && bt.coverage > 0.65 && bt.coverage < 0.95 ? 8 : 0) -
+      (bt && bt.samples < 8 ? 10 : 0))));
     return {
       horizon: horizon, price: price, median: z(0),
       lo80: z(-1.28), hi80: z(1.28), lo50: z(-0.67), hi50: z(0.67),
@@ -296,12 +308,27 @@
   }
 
   function buildData(raw) {
-    var live = {}, sources = {}, errors = [];
+    var live = {}, sources = {}, errors = [], candidates = {};
     function set(id, price, change, source, ts) {
-      if (!(price > 0)) return;
-      if (!live[id]) { live[id] = { price: price, change: change, source: source, ts: ts, checks: [] }; }
-      else live[id].checks.push({ price: price, source: source,
-        diffPct: (price / live[id].price - 1) * 100 });
+      price = Number(price);
+      if (!(price > 0) || !isFinite(price)) return;
+      (candidates[id] = candidates[id] || []).push(
+        { price: price, change: change, source: source, ts: ts });
+    }
+    function finalizeLive() {
+      Object.keys(candidates).forEach(function (id) {
+        var list = candidates[id].slice().sort(function (a, b) { return a.price - b.price; });
+        var mid = list.length % 2
+          ? list[(list.length - 1) / 2].price
+          : (list[list.length / 2 - 1].price + list[list.length / 2].price) / 2;
+        /* نزدیک‌ترین منبع به میانه، منبع اصلی و تغییر روزانه‌اش ملاک است */
+        var main = list.slice().sort(function (a, b) {
+          return Math.abs(a.price - mid) - Math.abs(b.price - mid); })[0];
+        live[id] = { price: mid, change: main.change, source: main.source,
+          ts: main.ts, checks: list.filter(function (c) { return c !== main; })
+            .map(function (c) { return { price: c.price, source: c.source,
+              diffPct: (c.price / mid - 1) * 100 }; }) };
+      });
     }
     /* TGJU (اگر CORS اجازه بدهد) */
     if (raw.tgju.ok && raw.tgju.v.current) {
@@ -363,6 +390,7 @@
     if (raw.fng.ok && raw.fng.v.data && raw.fng.v.data[0])
       fng = { value: parseInt(raw.fng.v.data[0].value, 10),
         label: raw.fng.v.data[0].value_classification };
+    finalizeLive();
     /* تاریخچه داخلی + قیمت زنده در انتها */
     var hist = (global.MKT_HISTORY && global.MKT_HISTORY.series) || {};
     Object.keys(hist).forEach(function (id) {
@@ -386,8 +414,11 @@
       derived.geramIntrinsic = gi;
       derived.geramPremiumPct = (live.geram18.price / gi - 1) * 100;
     }
-    if (live.dollar && live.dollar.change != null && live.ons && live.ons.change != null) {
-      var dc = live.dollar.change, oc = live.ons.change;
+    var dc = live.dollar ? live.dollar.change : null;
+    var oc = live.ons ? live.ons.change : null;
+    if (dc == null && series.dollar) dc = pctChange(series.dollar, 7);
+    if (oc == null && series.ons) oc = pctChange(series.ons, 7);
+    if (dc != null && oc != null) {
       derived.driver = Math.abs(dc) < 0.3 && Math.abs(oc) >= 0.3
         ? 'دلار تقریباً صافه؛ طلا بیشتر با انس حرکت می‌کنه'
         : Math.abs(dc) >= 0.3 && Math.abs(oc) < 0.3
@@ -427,7 +458,7 @@
       return d.toLocaleString('fa-IR', { timeZone: 'Asia/Tehran',
         month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
-    return String(ts);
+    return String(ts).replace(/\d/g, function (d) { return FA_D[d]; });
   }
   var DISCLAIMER = '<br><small>⚠️ تحلیل آماریه، نه سود قطعی؛ تصمیم نهایی با خودته و حد ضرر رو از قبل مشخص کن.</small>';
 
@@ -452,6 +483,8 @@
       s += '<br>&nbsp;&nbsp;<small>منبع: ' + esc(L.source) +
         (L.ts ? ' · ' + esc(tsFa(L.ts)) : '') + '</small>';
       (L.checks || []).forEach(function (c) {
+        if (Math.abs(c.diffPct) > 2)
+          s += '<br>&nbsp;&nbsp;<small>⚠️ اختلاف منبع‌ها بالاست؛ میانه منبع‌ها را گرفتم.</small>';
         if (Math.abs(c.diffPct) > 0.4)
           s += '<br>&nbsp;&nbsp;<small>چک ' + esc(c.source) + ': ' + fa(c.price) +
             ' (اختلاف ' + faPct(c.diffPct, 2) + ')</small>';
@@ -460,12 +493,13 @@
     });
     if (!lines.length) return 'الان داده زنده این بخش در دسترس نیست؛ عدد ساختگی هم نمی‌سازم. چند دقیقه دیگه دوباره بپرس.';
     var extra = '';
-    if (data.derived.driver) extra += '<br>🧭 ' + data.derived.driver;
+    if (data.derived.driver && ids.some(function (id) { return ['dollar','geram18','sekee','tether'].indexOf(id) >= 0; }))
+      extra += '<br>🧭 ' + data.derived.driver;
     if (data.derived.coinBubblePct != null && ids.indexOf('sekee') >= 0)
       extra += '<br>🫧 حباب سکه: <b>' + fa(data.derived.coinBubblePct, 1) + '٪</b>';
     if (data.derived.tetherPremiumPct != null && ids.indexOf('tether') >= 0)
       extra += '<br>پرمیوم تتر نسبت به دلار: <b>' + faPct(data.derived.tetherPremiumPct, 2) + '</b>';
-    if (data.errors.length)
+    if (data.errors.length && ids.length > 3)
       extra += '<br><small>بعضی منبع‌ها جواب ندادن و حذف شدن: ' + esc(data.errors.join('، ')) + '</small>';
     return '📊 قیمت الان:<br>' + lines.join('<br>') + extra;
   }
@@ -477,17 +511,20 @@
     var f = forecast(v, horizon);
     var name = ASSETS[id].fa, unit = ASSETS[id].unit;
     var s = '🔮 پیش‌بینی ' + name + ' برای ' + horizonFa(horizon) + ':<br>' +
-      'الان: ' + priceFa(id, f.price) + ' · روند ' + f.trend +
+      (data.live[id] ? 'الان: ' : 'آخرین قیمت تاریخی (داده زنده نیامد): ') +
+      priceFa(id, f.price) + ' · روند ' + f.trend +
       (f.rsi != null ? ' · RSI ' + fa(f.rsi) : '') + '<br>' +
       '• سناریوی میانی: <b>' + fa(f.median) + ' ' + unit + '</b> (' +
       faPct((f.median / f.price - 1) * 100) + ')<br>' +
       '• بازه محتمل ۸۰٪: <b>' + fa(f.lo80) + ' تا ' + fa(f.hi80) + ' ' + unit + '</b><br>' +
       '• احتمال بالاتر از قیمت الان: <b>' + fa(f.pUp) + '٪</b> · اطمینان مدل: ' + fa(f.confidence) + '٪<br>' +
-      '• حمایت نزدیک: ' + fa(f.support) + ' · مقاومت: ' + fa(f.resistance) + '<br>' +
+      '• ' + (horizon > 90 ? 'کف شش ماه اخیر: ' : 'حمایت نزدیک: ') + fa(f.support) +
+      ' · مقاومت: ' + fa(f.resistance) + '<br>' +
       'گذشته: هفته ' + faPct(f.change7) + ' · ماه ' + faPct(f.change30) +
       ' · سه ماه ' + faPct(f.change90) + ' · یک سال ' + faPct(f.change365);
-    if (f.backtest)
-      s += '<br><small>بک‌تست روی ' + fa(f.backtest.samples) + ' دوره گذشته: بازه ۸۰٪ در ' +
+    if (f.backtest && f.backtest.samples >= 8)
+      s += '<br><small>بک‌تست ' + horizonFa(Math.min(horizon, 90)) + ' روی ' +
+        fa(f.backtest.samples) + ' دوره گذشته: بازه ۸۰٪ در ' +
         fa(f.backtest.coverage * 100) + '٪ موارد قیمت واقعی رو گرفته.</small>';
     s += '<br>سطح ابطال: شکست حمایت ' + fa(f.support) + ' یعنی سناریوی صعودی باطله؛ بالای ' +
       fa(f.resistance) + ' هم یعنی روند قوی‌تر از برآورد فعلیه.';
@@ -514,10 +551,13 @@
         ' · احتمال صعود ' + fa(f.pUp) + '٪';
     }).join('<br>');
     var corr = correlation(va, vb);
+    var sameUnderlying = (a === 'dollar' && b === 'tether') || (a === 'tether' && b === 'dollar');
     var better = (fa7.median / fa7.price) > (fb7.median / fb7.price) ? a : b;
     var safer = fa7.volDaily < fb7.volDaily ? a : b;
-    return '⚖️ مقایسه ' + ASSETS[a].fa + ' و ' + ASSETS[b].fa + ':<br>' + rows +
-      (corr != null ? '<br>همبستگی‌شون ' + fa(corr, 2) + ' هست؛ ' +
+    return '⚖️ مقایسه ' + ASSETS[a].fa + ' و ' + ASSETS[b].fa + ' (افق ' + horizonFa(horizon) + '):<br>' + rows +
+      (sameUnderlying ? '<br>تتر عملاً دلار دیجیتال است؛ کنار دلار تنوع نمی‌سازد و ملاک اصلی پرمیوم تتر است' +
+        (data.derived.tetherPremiumPct != null ? ' (الان ' + faPct(data.derived.tetherPremiumPct, 2) + ').' : '.')
+        : corr != null ? '<br>همبستگی هفتگی‌شون ' + fa(corr, 2) + ' هست؛ ' +
         (corr > 0.7 ? 'تقریباً با هم حرکت می‌کنن و تنوع زیادی نمی‌سازن.'
           : corr > 0.3 ? 'نیمه‌هم‌جهتن.'
           : 'کم‌همبستن و کنار هم سبد رو متعادل‌تر می‌کنن.') : '') +
@@ -538,11 +578,14 @@
       : risk === 'high'
       ? { geram18: 30, dollar: 15, tether: 15, sekee: 10, btc: 25, cash: 5 }
       : { geram18: 40, dollar: 20, tether: 15, sekee: 10, btc: 10, cash: 5 };
-    if (horizon <= 30) { alloc.btc = 0; alloc.sekee = 0; alloc.cash += 15; alloc.geram18 -= 5; }
+    if (horizon <= 30) { alloc.btc = 0; alloc.sekee = 0; alloc.cash += 10; }
+    if (amount < 5000000) alloc = { geram18: 70, dollar: 0, tether: 20, sekee: 0, btc: 0, cash: 10 };
     var bubble = data.derived.coinBubblePct;
     if (bubble != null && bubble > 10 && alloc.sekee > 0) {
       alloc.geram18 += alloc.sekee; alloc.sekee = 0;
     }
+    var allocSum = Object.keys(alloc).reduce(function (t, k) { return t + alloc[k]; }, 0);
+    Object.keys(alloc).forEach(function (k) { alloc[k] = Math.round(alloc[k] / allocSum * 100); });
     var lines = Object.keys(alloc).filter(function (k) { return alloc[k] > 0; }).map(function (k) {
       var money = amount * alloc[k] / 100;
       var name = k === 'cash' ? 'نقد برای فرصت و هزینه پیش‌بینی‌نشده' : ASSETS[k].fa;
@@ -552,7 +595,8 @@
           ? data.live[k].price * data.live.dollar.price : data.live[k].price;
         var q = money / tomanPrice;
         qty = ' ≈ ' + fa(q, q < 10 ? 3 : q < 1000 ? 1 : 0) + ' ' +
-          (k === 'geram18' ? 'گرم' : k === 'sekee' ? 'سکه' : k === 'btc' ? 'بیت‌کوین' : 'واحد');
+          (k === 'geram18' ? 'گرم' : k === 'sekee' ? 'سکه' : k === 'btc' ? 'بیت‌کوین'
+            : k === 'dollar' ? 'دلار' : k === 'tether' ? 'تتر' : 'واحد');
       }
       return '• ' + name + ': <b>' + fa(alloc[k]) + '٪</b> = ' + fa(money) + ' تومان' + qty;
     }).join('<br>');
@@ -564,6 +608,8 @@
       }).join(' · ');
     return '🧭 پیشنهاد سبد برای <b>' + fa(amount) + ' تومان</b>، افق ' + horizonFa(horizon) +
       '، ریسک ' + (risk === 'low' ? 'کم' : risk === 'high' ? 'زیاد' : 'متوسط') + ':<br>' + lines +
+      (amount < 5000000 ? '<br>مبلغت کمه؛ سبد شلوغ کارمزد و دردسرش بیشتر از سودشه، برای همین ساده‌اش کردم.' : '') +
+      (Object.keys(data.live).length < 3 ? '<br>⚠️ داده زنده کامل نیامد؛ درصدها بر اساس آخرین داده موجود است و مقدار هر بخش را موقع خرید چک کن.' : '') +
       '<br>چرا؟ تنوع بین طلا، ارز و کریپتو نوسان کل سبد رو کم می‌کنه و نقد بودن یعنی مجبور به فروش در کف نمی‌شی.' +
       (bubble != null && bubble > 10 ? '<br>🫧 حباب سکه ' + fa(bubble, 1) +
         '٪ بالاست؛ برای همین سکه رو حذف کردم و گرم ۱۸ رو بیشتر کردم.' : '') +
@@ -575,7 +621,7 @@
   function answerBuySell(data, id, horizon) {
     var a = assetAnalysis(data, id);
     if (!a || !data.live[id]) return 'داده کافی برای قضاوت ندارم.';
-    var f = forecast(data.series[id], horizon || 30);
+    var f = forecast(data.series[id], Math.min(horizon || 30, 90));
     var bubbleWarn = id === 'sekee' && data.derived.coinBubblePct > 10;
     var verdict, why = [];
     if (bubbleWarn) { verdict = 'الان خرید سکه رو پیشنهاد نمی‌کنم'; why.push('حبابش ' + fa(data.derived.coinBubblePct, 1) + '٪ بالاست'); }
@@ -623,9 +669,10 @@
       '• هفته قبل: ' + fa(v[v.length - 8]) + ' (' + faPct(a.c7) + ')<br>' +
       '• ماه قبل: ' + fa(v[v.length - 31]) + ' (' + faPct(a.c30) + ')<br>' +
       '• سه ماه قبل: ' + fa(v[v.length - 91]) + ' (' + faPct(a.c90) + ')<br>' +
-      '• یک سال قبل: ' + fa(v[v.length - 366]) + ' (' + faPct(a.c365) + ')<br>' +
+      (v.length > 366 ? '• یک سال قبل: ' + fa(v[v.length - 366]) + ' (' + faPct(a.c365) + ')<br>' : '') +
       'بیشترین افت یک‌سال اخیر: ' + faPct(a.dd) + ' · سقف ۳۰ روزه ' + fa(a.res) +
-      ' · کف ۳۰ روزه ' + fa(a.sup);
+      ' · کف ۳۰ روزه ' + fa(a.sup) + '<br>سقف کل داده: ' +
+      fa(Math.max.apply(null, v)) + ' · کف کل داده: ' + fa(Math.min.apply(null, v));
   }
 
   function answerOverview(data) {
@@ -645,22 +692,22 @@
     var ctx = { assets: [], horizon: null, amount: null, risk: null,
       intent: null, pendingAdvice: false, lastAnswer: '' };
     function ruleIntent(s, assets) {
-      if (/هوا|بارون|باران می|جوک|فوتبال|غذا|ترجمه/.test(s) && !assets.length) return 'unknown';
-      if (/^(سلام|درود|هی)\b/.test(s)) return 'greeting';
+      if (/هوا|بارون|باران می|جوک|فوتبال|غذا|ترجمه|بورس|شاخص|ماشین|خودرو|زمین|آپارتمان/.test(s) && !assets.length) return 'unknown';
+      if (/^(سلام|درود|هی|خوبی|چطوری)( |$)/.test(s)) return 'greeting';
       if (/مرسی|ممنون|دمت گرم|عالی بود|آفرین/.test(s)) return 'thanks';
       if (/^نه\b|اشتباه|منظورم/.test(s)) return 'correction';
       if (/^(آره|بله|دقیقا|درسته|همین)/.test(s)) return 'confirm';
       if (/حباب|ارزش ذاتی|پرمیوم|اسپرد/.test(s)) return 'bubble';
       if (/چرا|علت|دلیل|محرک/.test(s)) return 'why';
       if (/ماه قبل|هفته قبل|سال قبل|پارسال|تاریخچه|نسبت به قبل|سقف و کف/.test(s)) return 'history';
-      if (/سرمایه|مشاوره|مشاور|پول دارم|پولم|چی بخرم|کجا بزارم|کجا بذارم|چیکار کنم/.test(s)) return 'advice';
+      if (/سرمایه|مشاوره|مشاور|پول دارم|پولم|چی بخرم|کجا بزارم|کجا بذارم|چیکار کنم|سود کنم|ضرر نکن|وام بگیرم|خونه بخرم|خانه بخرم/.test(s)) return 'advice';
       if (/ریسک|نوسان|حد ضرر|حمایت|مقاومت|ضرر کنم|بدترین/.test(s) && !findAmount(s)) return 'risk';
       if (/سبد|درصد بندی|تنوع|تقسیم کنم/.test(s)) return 'portfolio';
-      if (/چند دلار می شود|چند گرم|چند سکه|چند تتر|تبدیل/.test(s)) return 'convert';
+      if (/چند دلار|چند گرم|چند سکه|چند تتر|چند بیت|چند اتریوم|چند یورو|چند مثقال|تبدیل/.test(s)) return 'convert';
       if (/بخرم|بفروشم|وقت خرید|صبر کنم|نگه دارم|خارج بشم|ورود/.test(s)) return 'buysell';
       if (assets.length >= 2 || /مقایسه|کدام بهتر|کدوم بهتر/.test(s)) return 'compare';
-      if (/پیش بینی|پیشبینی|آینده|اینده|بالا میره|پایین میاد|گرون می شود|ارزون|سناریو|هدف قیمتی|به کجا میرسه|چقدر می شود/.test(s)) return 'forecast';
-      if (/قیمت|چند است|چقدر است|نرخ|وضعیت|بازار/.test(s)) return 'price';
+      if (/پیش بینی|پیشبینی|آینده|اینده|بالا میره|پایین میاد|گرون می شود|گرون میشه|ارزون|سناریو|هدف قیمتی|به کجا میرسه|چقدر می شود|میریزه|می ره بالا|میره بالا|صعودیه|نزولیه/.test(s)) return 'forecast';
+      if (/قیمت|چند است|چقدر است|چن شده|چن تومن|چقد شده|چنده|چقدره|نرخ|وضعیت|بازار/.test(s)) return 'price';
       if (/پس|بعدش|ادامه|بیشتر توضیح|یعنی چی|مثال|خلاصه/.test(s)) return 'followup';
       return null;
     }
@@ -671,10 +718,29 @@
       var amount = findAmount(s);
       var risk = findRisk(s);
       if (assets.length) ctx.assets = assets;
-      if (horizon) ctx.horizon = horizon;
-      if (amount) ctx.amount = amount;
-      if (risk) ctx.risk = risk;
       var intent = ruleIntent(s, assets);
+      var adviceLike = intent === 'advice' || intent === 'portfolio' ||
+        intent === 'convert' || ctx.pendingAdvice ||
+        (amount && /دارم|سرمایه|پول/.test(s));
+      if (amount && adviceLike) {
+        /* سؤال مشاوره تازه: افق و ریسک قبلی بی‌صدا به ارث نمی‌رسد */
+        if (!ctx.pendingAdvice && intent !== 'convert') {
+          ctx.horizon = horizon || 180;
+          ctx.risk = risk || 'mid';
+        } else {
+          if (horizon) ctx.horizon = horizon;
+          if (risk) ctx.risk = risk;
+        }
+        ctx.amount = amount;
+      } else {
+        if (horizon) ctx.horizon = horizon;
+        if (risk) ctx.risk = risk;
+      }
+      /* مشاوره تازه بدون مبلغ: مبلغ قبلی را دوباره استفاده نکن */
+      if ((intent === 'advice' || intent === 'portfolio') && !amount &&
+          !ctx.pendingAdvice && !/ریسکم|افقم/.test(s) &&
+          (/چیکار کنم|کجا بزارم|کجا بذارم|سود کنم|سرمایه|مشاور/.test(s) || (!horizon && !risk)))
+        ctx.amount = null;
       var sem = semPredict(q);
       if (!intent && sem && sem.prob >= 0.34 && sem.margin >= 0.08) intent = sem.label;
       if (ctx.pendingAdvice && (amount || horizon || risk)) intent = 'advice';
@@ -696,7 +762,9 @@
           break;
         case 'thanks': out = 'خواهش می‌کنم 🌿 باز هم سؤال داشتی بپرس.'; break;
         case 'unknown':
-          out = 'دقیق نفهمیدم منظورت چیه 🤔 مثلاً بپرس: «دلار ماه آینده چقدر می‌شه؟»، «طلا بهتره یا سکه؟» یا «۲۰۰ میلیون دارم چیکار کنم؟»';
+          out = /بورس|شاخص|ماشین|خودرو|زمین|آپارتمان/.test(s)
+            ? 'برای بورس، ماشین و مسکن داده ندارم و عدد ساختگی نمی‌سازم. بازارهای من: دلار، طلا، سکه، تتر، بیت‌کوین و اتریوم.'
+            : 'دقیق نفهمیدم منظورت چیه 🤔 مثلاً بپرس: «دلار ماه آینده چقدر می‌شه؟»، «طلا بهتره یا سکه؟» یا «۲۰۰ میلیون دارم چیکار کنم؟»';
           break;
         case 'price':
           out = assets.length || /بازار|وضعیت/.test(s)
@@ -705,17 +773,42 @@
           break;
         case 'forecast': out = answerForecast(data, main, ctx.horizon || 30); break;
         case 'compare': {
-          var pair = ctx.assets.length >= 2 ? ctx.assets.slice(0, 2) : [main, main === 'geram18' ? 'sekee' : 'geram18'];
-          out = answerCompare(data, pair[0], pair[1], ctx.horizon || 90);
+          if (ctx.assets.length >= 3) {
+            var ranked = ctx.assets.filter(function (id) { return data.series[id]; })
+              .map(function (id) { var f = forecast(data.series[id], ctx.horizon || 90);
+                return { id: id, f: f, exp: f.median / f.price - 1 }; })
+              .sort(function (x, y) { return y.exp - x.exp; });
+            out = '⚖️ رتبه‌بندی آماری (افق ' + horizonFa(ctx.horizon || 90) + '):<br>' +
+              ranked.map(function (r, i) {
+                return fa(i + 1) + ') ' + ASSETS[r.id].fa + ': بازده میانی ' +
+                  faPct(r.exp * 100) + ' · احتمال صعود ' + fa(r.f.pUp) +
+                  '٪ · نوسان روزانه ' + fa(r.f.volDaily, 2) + '٪';
+              }).join('<br>') +
+              '<br>بازده بیشتر یعنی نوسان بیشتر؛ برای سبد، ترکیب چندتاشون از تک‌دارایی امن‌تره.' + DISCLAIMER;
+          } else {
+            var pair = ctx.assets.length >= 2 ? ctx.assets.slice(0, 2) : [main, main === 'geram18' ? 'sekee' : 'geram18'];
+            out = answerCompare(data, pair[0], pair[1], ctx.horizon || 90);
+          }
           break;
         }
         case 'advice': case 'portfolio':
           out = answerAdvice(data, ctx);
+          if (/وام/.test(s))
+            out = '⚠️ اول این: با وام و پول قرضی وارد بازار پرنوسان نشو؛ بهره وام قطعی است ولی سود بازار نه.<br>' + out;
+          if (/خونه|خانه/.test(s))
+            out = 'داده قیمت مسکن ندارم، پس درباره خود خانه عدد نمی‌سازم؛ برای پولی که برای خرید خانه کنار گذاشتی این سبد کم‌ریسک‌تر است:<br>' + out;
           ctx.pendingAdvice = !ctx.amount;
           break;
         case 'buysell': out = answerBuySell(data, main, ctx.horizon || 30); break;
         case 'bubble': {
           var parts = [];
+          if (/اسپرد/.test(s)) {
+            var dl = data.live.dollar;
+            var diffs = dl ? (dl.checks || []).map(function (c) { return Math.abs(c.diffPct); }) : [];
+            parts.push('اسپرد خرید و فروش صرافی را منبع‌هایم نمی‌دهند، پس عدد نمی‌سازم.' +
+              (diffs.length ? ' اختلاف قیمت بین منبع‌ها الان حداکثر ' +
+                fa(Math.max.apply(null, diffs), 2) + '٪ است.' : ''));
+          }
           if (data.derived.coinBubblePct != null)
             parts.push('🫧 حباب سکه امامی: <b>' + fa(data.derived.coinBubblePct, 1) + '٪</b>' +
               (data.derived.coinIntrinsic ? ' · ارزش ذاتی حدود ' + fa(data.derived.coinIntrinsic) + ' تومان' : '') +
@@ -743,9 +836,13 @@
         case 'convert': {
           if (!ctx.amount) { out = 'مبلغ رو بگو؛ مثلاً «۱۰۰ میلیون چند گرم طلا می‌شه؟»'; break; }
           var target = ctx.assets[0] || 'dollar';
-          out = data.live[target]
-            ? fa(ctx.amount) + ' تومان ≈ <b>' + fa(ctx.amount / data.live[target].price,
-                ctx.amount / data.live[target].price < 10 ? 3 : 1) + ' ' +
+          var tomanPrice = data.live[target]
+            ? (ASSETS[target].unit === 'دلار' && data.live.dollar
+              ? data.live[target].price * data.live.dollar.price
+              : data.live[target].price) : null;
+          out = tomanPrice
+            ? fa(ctx.amount) + ' تومان ≈ <b>' + fa(ctx.amount / tomanPrice,
+                ctx.amount / tomanPrice < 10 ? 4 : 1) + ' ' +
               (target === 'geram18' ? 'گرم طلای ۱۸' : ASSETS[target].fa) + '</b> با قیمت الان.'
             : 'قیمت زنده مقصد در دسترس نیست.';
           break;

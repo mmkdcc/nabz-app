@@ -1,9 +1,9 @@
 /* Service worker: آفلاین برای پوسته سایت؛ داده آب‌وهوا همیشه تازه از شبکه */
-const CACHE = 'weather-shell-v27';
+const CACHE = 'weather-shell-v28';
 /* مدل معنایی (۲۹۳KB) عمداً در precache نیست؛ فقط وقتی چت باز شود دانلود و همان‌جا کش می‌شود */
 const SHELL = ['./', 'index.html', 'weather.html', 'city.html', 'widget.html', 'manifest.json', 'icon-192.png', 'icon-512.png',
-  'assets/style.css?v=27', 'assets/engine.js?v=27', 'assets/ui.js?v=27', 'assets/settings.js?v=27',
-  'assets/assistant.js?v=27', 'assets/panel.js?v=27', 'assets/search.js?v=27', 'assets/semantic.js?v=27'];
+  'assets/style.css?v=28', 'assets/engine.js?v=28', 'assets/ui.js?v=28', 'assets/settings.js?v=28',
+  'assets/assistant.js?v=28', 'assets/panel.js?v=28', 'assets/search.js?v=28', 'assets/semantic.js?v=28'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

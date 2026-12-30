@@ -126,9 +126,9 @@ const html = fs.readFileSync(path.join(root, 'weather.html'), 'utf8');
 ok(/\.market-fab\{bottom:calc\(92px/.test(css), 'yellow fab above blue');
 ok(/#ffd94d|#f5b301/.test(css), 'yellow fab color');
 ok(html.indexOf('marketFab') > html.indexOf('robotFab'), 'market fab in page');
-ok(/market-history\.js\?v=27/.test(html) && /market\.js\?v=27/.test(html), 'lazy load market');
+ok(/market-history\.js\?v=28/.test(html) && /market\.js\?v=28/.test(html), 'lazy load market');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-ok(sw.includes('weather-shell-v27'), 'sw v27');
+ok(sw.includes('weather-shell-v28'), 'sw v27');
 ok(!sw.includes('market.js'), 'market not precached (light)');
 
 
@@ -142,4 +142,61 @@ a = MKT.createBrain().ask(data, '۲۰۰ میلیون دارم یک سال ریس
 ok(/پیشنهاد سبد/.test(a), 'advice with risk word');
 a = MKT.createBrain().ask(data, 'دلار یک سال آینده چقدر میشه؟');
 ok(!/حمایت نزدیک: —/.test(a), 'support real number');
+/* تست فشار v28: ضعف‌هایی که قبل از کاربر پیدا و ریشه‌ای رفع شدند */
+const stress = MKT.createBrain();
+a = stress.ask(data, 'دلار چن شده؟');
+ok(/دلار:/.test(a) && !/بیت‌کوین:/.test(a), 'colloquial price only asked asset');
+a = stress.ask(data, 'بیت کویین چنده');
+ok(/بیت‌کوین:/.test(a), 'typo bitcoin recognized');
+a = stress.ask(data, 'یه سال دیگه؟');
+ok(/یک سال آینده/.test(a), 'horizon ye sal dige');
+a = MKT.createBrain().ask(data, '۲۰۰ ملیون دارم یک سال');
+ok(/۲۰۰٬۰۰۰٬۰۰۰/.test(a) && /یک سال آینده/.test(a), 'typo melion amount');
+const leak = MKT.createBrain();
+leak.ask(data, 'پنجاه میلیون دارم شش ماه ریسک کم');
+a = leak.ask(data, 'یک میلیارد دارم');
+ok(/ریسک متوسط/.test(a) && !/ریسک کم/.test(a), 'fresh advice no risk leak');
+a = leak.ask(data, 'پولمو کجا بزارم که ضرر نکنم؟');
+ok(/چقدر پول/.test(a), 'fresh advice asks amount, no reuse');
+a = MKT.createBrain().ask(data, 'برای خرید خونه یک سال دیگه پول لازم دارم ۳۰۰ میلیون');
+ok(/ریسک کم/.test(a) && /یک سال آینده/.test(a) && !/بیت‌کوین:/.test(a), 'house goal low risk no btc');
+a = MKT.createBrain().ask(data, 'وام بگیرم طلا بخرم؟');
+ok(/وام/.test(a) && /بهره وام قطعی/.test(a), 'loan warning');
+a = MKT.createBrain().ask(data, 'طلا و دلار و بیت کوین کدوم بهتره؟');
+ok(/رتبه‌بندی/.test(a) && /گرم ۱۸/.test(a) && /بیت‌کوین/.test(a), 'compare three assets');
+a = MKT.createBrain().ask(data, '۲۰۰ میلیون چند بیت کوین میشه؟');
+ok(/۰\.۰/.test(a) && !/۳٬۷۰۸/.test(a), 'convert btc in toman');
+a = MKT.createBrain().ask(data, 'قیمت ماشین چنده؟');
+ok(/داده ندارم/.test(a), 'offtopic car honest');
+a = MKT.createBrain().ask(data, 'بورس چطوره؟');
+ok(/داده ندارم/.test(a), 'offtopic bourse honest');
+a = MKT.createBrain().ask(data, 'اسپرد دلار چقدره؟');
+ok(/عدد نمی‌سازم/.test(a), 'spread honest no fake');
+a = MKT.createBrain().ask(data, 'خوبی؟');
+ok(/مشاور بازارتم/.test(a), 'greeting khubi');
+/* سبد کوتاه‌مدت جمع درصدها ۱۰۰ است */
+a = MKT.createBrain().ask(data, '۲۰۰ میلیون دارم یک هفته ریسک کم');
+const pcts = [...a.matchAll(/<b>([۰-۹]+)٪<\/b>/g)].map(m =>
+  parseInt(m[1].replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 10));
+ok(pcts.reduce((x, y) => x + y, 0) >= 99 && pcts.reduce((x, y) => x + y, 0) <= 101,
+  'alloc sums to 100: ' + pcts.join('+'));
+/* قطع همه منبع‌ها: پیش‌بینی با برچسب داده تاریخی، نه «الان» */
+const down = MKT.buildData({ tgju: { ok: false }, nerkh: { ok: false },
+  fiat: { ok: false }, gold: { ok: false }, btc: { ok: false },
+  eth: { ok: false }, kraken: { ok: false }, fng: { ok: false } });
+a = MKT.createBrain().ask(down, 'دلار ماه آینده؟');
+ok(/آخرین قیمت تاریخی/.test(a), 'stale forecast labeled');
+a = MKT.createBrain().ask(down, '۲۰۰ میلیون دارم یک سال ریسک متوسط');
+ok(/داده زنده کامل نیامد/.test(a), 'advice warns missing live data');
+/* بازه پیش‌بینی هرگز صفر یا وارونه نیست */
+for (const id of ['dollar', 'geram18', 'sekee', 'tether', 'btc', 'eth'])
+  for (const h of [1, 7, 30, 90, 180, 365]) {
+    const f = MKT.forecast(data.series[id], h);
+    ok(f.lo80 < f.median && f.median < f.hi80 && f.confidence <= 85,
+      'sane band ' + id + ' ' + h);
+  }
+ok(MKT.correlation(data.series.geram18, data.series.dollar) > 0.5,
+  'weekly correlation gold-dollar sane');
+a = MKT.createBrain().ask(data, 'تتر بهتره یا دلار؟');
+ok(/دلار دیجیتال/.test(a), 'tether-dollar same underlying');
 console.log('market tests passed:', passed);

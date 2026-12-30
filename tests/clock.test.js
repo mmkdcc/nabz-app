@@ -17,7 +17,7 @@ ok(!rule('.hour .h-time').includes('--faint'),'hourly time not faint');
 ok(rule('.hour.now .h-time').includes('--accent'),'current hour accent');
 ok(size(rule('.precip-chart .pc span'))>=0.66,'precip labels >= .66rem');
 ok(!html.includes('fill="var(--faint)" font-size="10"'),'chart labels not tiny/faint');
-ok(sw.includes('weather-shell-v27'),'cache v23');
+ok(sw.includes('weather-shell-v28'),'cache v23');
 ok(html.includes("pn(String(hr).padStart(2,'0'))+':۰۰</bdi>'"),'hourly HH:MM Persian like assistant');
 ok(rule('.hour .h-time').includes('--accent'),'hourly time accent');
 ok(rule('.clk').includes('unicode-bidi:isolate')&&rule('.clk').includes('--accent'),'clk bidi-isolated accent');
